@@ -60,10 +60,12 @@ export const Button = React.forwardRef(function Button(
       ref={ref}
       type={type}
       disabled={isDisabled}
+      aria-busy={isLoading ? 'true' : undefined}
+      aria-disabled={isDisabled ? 'true' : undefined}
       className={`
         relative inline-flex items-center justify-center select-none cursor-pointer
         font-sans tracking-[-0.01em] transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]
-        active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 focus-visible:ring-offset-1
+        active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/50 focus-visible:ring-offset-2
         ${sizeClasses[size] || sizeClasses.md}
         ${variantClasses[variant] || variantClasses.primary}
         ${fullWidth ? 'w-full' : ''}
@@ -75,6 +77,7 @@ export const Button = React.forwardRef(function Button(
       {isLoading ? (
         <>
           <svg
+            aria-hidden="true"
             className="animate-spin -ml-0.5 mr-2 h-4 w-4 text-current"
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
@@ -98,9 +101,9 @@ export const Button = React.forwardRef(function Button(
         </>
       ) : (
         <>
-          {leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>}
+          {leftIcon && <span aria-hidden="true" className="inline-flex shrink-0">{leftIcon}</span>}
           <span>{children}</span>
-          {rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
+          {rightIcon && <span aria-hidden="true" className="inline-flex shrink-0">{rightIcon}</span>}
         </>
       )}
     </button>

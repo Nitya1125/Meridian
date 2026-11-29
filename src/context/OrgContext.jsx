@@ -4,11 +4,12 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { usePathname } from "next/navigation"
 import { getNotifications, getAllOrganization, getPendingJoinRequests } from "@/Service/organization"
 import { useAuth } from "@/context/AuthContext"
+import { getDemoState } from "@/Service/demoPreview"
 
 const OrgContext = createContext(null)
 
 export function OrgProvider({ children }) {
-    const { user, isAuthenticated, loading: authLoading } = useAuth()
+    const { user, isAuthenticated, loading: authLoading, isDemoMode } = useAuth()
     const pathname = usePathname()
     const isPublicRoute = pathname === '/' || pathname === '/signup' || pathname === '/forgot-password'
 
@@ -40,6 +41,17 @@ export function OrgProvider({ children }) {
             setOrgsLoading(false)
             return
         }
+        if (isDemoMode) {
+            const demoOrganizations = getDemoState().organizations
+            setApprovedOrgs(demoOrganizations)
+            setActiveOrgId((currentId) => (
+                demoOrganizations.some((org) => String(org.id) === String(currentId))
+                    ? currentId
+                    : demoOrganizations[0]?.id || null
+            ))
+            setOrgsLoading(false)
+            return
+        }
         try {
             if (isInitial) {
                 setOrgsLoading(true)
@@ -64,10 +76,16 @@ export function OrgProvider({ children }) {
         } finally {
             setOrgsLoading(false)
         }
-    }, [isPublicRoute, authLoading, isAuthenticated, user])
+    }, [isPublicRoute, authLoading, isAuthenticated, user, isDemoMode])
 
     // Fetch real notifications from backend & derive incoming join requests
     const fetchNotifications = useCallback(async () => {
+        if (isDemoMode) {
+            setNotifications([])
+            setPendingJoinRequests([])
+            setNotificationsLoading(false)
+            return
+        }
         if (isPublicRoute || authLoading || !isAuthenticated || !user) {
             setNotificationsLoading(false)
             return
@@ -107,7 +125,7 @@ export function OrgProvider({ children }) {
         } finally {
             setNotificationsLoading(false)
         }
-    }, [isPublicRoute, authLoading, isAuthenticated, user])
+    }, [isPublicRoute, authLoading, isAuthenticated, user, isDemoMode])
 
     // Refresh pending join requests by syncing notifications
     const fetchPendingJoinRequests = useCallback(async () => {

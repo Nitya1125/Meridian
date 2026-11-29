@@ -16,6 +16,9 @@ export function Drawer({
   width = 'md', // 'sm' | 'md' | 'lg' | 'xl'
   className = '',
 }) {
+  const titleId = React.useId();
+  const descId = React.useId();
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -42,10 +45,17 @@ export function Drawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+      aria-describedby={description ? descId : undefined}
+      className="fixed inset-0 z-50 overflow-hidden"
+    >
       {/* Backdrop */}
       <div
         onClick={onClose}
+        aria-hidden="true"
         className="fixed inset-0 bg-[#0F1117]/50 backdrop-blur-xs transition-opacity duration-300"
       />
 
@@ -55,6 +65,7 @@ export function Drawer({
             w-screen ${widthClasses[width] || widthClasses.md}
             bg-white shadow-[0_20px_50px_rgba(0,0,0,0.25)] border-l border-stone-200
             flex flex-col transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]
+            animate-in slide-in-from-right duration-300
             ${className}
           `}
         >
@@ -62,12 +73,12 @@ export function Drawer({
           <div className="p-5 border-b border-stone-100 flex items-center justify-between">
             <div>
               {title && (
-                <h3 className="font-sans text-[17px] font-bold text-stone-900 tracking-tight">
+                <h3 id={titleId} className="font-sans text-[17px] font-bold text-stone-900 tracking-tight">
                   {title}
                 </h3>
               )}
               {description && (
-                <p className="font-sans text-[12.5px] text-stone-500 mt-0.5">
+                <p id={descId} className="font-sans text-[12.5px] text-stone-500 mt-0.5">
                   {description}
                 </p>
               )}
@@ -75,9 +86,10 @@ export function Drawer({
             <button
               type="button"
               onClick={onClose}
-              className="text-stone-400 hover:text-stone-700 p-1.5 rounded-lg hover:bg-stone-100 transition-colors"
+              aria-label="Close drawer"
+              className="text-stone-400 hover:text-stone-700 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>

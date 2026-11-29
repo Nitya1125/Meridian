@@ -32,17 +32,19 @@ export function Checkbox({
           checked={checked}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          className="sr-only"
+          className="sr-only peer"
           {...props}
         />
         <div
           className={`
             w-4.5 h-4.5 rounded-md border flex items-center justify-center
             transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]
+            peer-focus-visible:ring-2 peer-focus-visible:ring-stone-900 peer-focus-visible:ring-offset-2
+            active:scale-90
             ${
               checked
                 ? 'bg-[#111318] border-[#111318] text-white shadow-xs'
-                : 'bg-white border-stone-300 hover:border-stone-400'
+                : 'bg-white border-stone-300 hover:border-stone-500'
             }
           `}
         >

@@ -369,7 +369,7 @@ export default function Dashboard() {
 
         <Sidebar />
 
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           <DynamicHeader
             onOpenNewTask={() => setModalOpen(true)}
@@ -393,7 +393,12 @@ export default function Dashboard() {
                 <div>
                   <div className="flex items-center gap-3">
                     <h1 className="text-[34px] font-extrabold leading-none tracking-tight text-stone-900 lg:text-[40px]">
-                      Good morning,{' '}
+                      {(() => {
+                        const hour = new Date().getHours();
+                        if (hour < 12) return 'Good morning';
+                        if (hour < 18) return 'Good afternoon';
+                        return 'Good evening';
+                      })()},{' '}
                       <span className="font-serif-italic font-normal text-violet-700">
                         {fullName || 'there'}
                       </span>
@@ -418,7 +423,11 @@ export default function Dashboard() {
                     </span>
 
                     <span className="text-lg font-extrabold text-stone-950 stat-number">
-                      {overviewLoading ? '...' : (overview?.completeTask ?? 0)}
+                      {overviewLoading ? (
+                        <span className="inline-block w-8 h-4 rounded skeleton-shimmer align-middle" />
+                      ) : (
+                        overview?.completeTask ?? 0
+                      )}
                     </span>
                   </div>
 
@@ -509,6 +518,26 @@ export default function Dashboard() {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        {lineupLoading && (
+                          <>
+                            <div className="p-5 rounded-2xl border border-stone-200/80 bg-white/60 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="w-16 h-3 rounded-full skeleton-shimmer" />
+                                <span className="w-10 h-6 rounded-lg skeleton-shimmer" />
+                              </div>
+                              <div className="w-3/4 h-4 rounded-lg skeleton-shimmer" />
+                              <div className="w-full h-2 rounded-full skeleton-shimmer" />
+                            </div>
+                            <div className="p-5 rounded-2xl border border-stone-200/80 bg-white/60 space-y-3">
+                              <div className="flex items-center justify-between">
+                                <span className="w-20 h-3 rounded-full skeleton-shimmer" />
+                                <span className="w-10 h-6 rounded-lg skeleton-shimmer" />
+                              </div>
+                              <div className="w-2/3 h-4 rounded-lg skeleton-shimmer" />
+                              <div className="w-full h-2 rounded-full skeleton-shimmer" />
+                            </div>
+                          </>
+                        )}
                         {lineup.length === 0 && !lineupLoading && (
                           <div className="sm:col-span-2 p-6 text-center text-xs font-medium text-stone-400 bg-stone-50 rounded-2xl border border-stone-200/60">
                             No active in-flight deliverables found.
@@ -659,7 +688,11 @@ export default function Dashboard() {
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-2 h-44 items-end relative py-2 border-b border-stone-100">
+                    <div
+                      role="region"
+                      aria-label="Working activity past 7 days"
+                      className="grid grid-cols-7 gap-2 h-44 items-end relative py-2 border-b border-stone-100"
+                    >
                       {last7Days.map((d, i) => {
                         const maxV = Math.max(...last7Days.map(item => item.v), 1)
                         const heightPct = Math.min(100, Math.max(12, Math.round((d.v / maxV) * 100)))
@@ -667,18 +700,26 @@ export default function Dashboard() {
                         return (
                           <div
                             key={d.dateKey}
-                            className="flex flex-col gap-1.5 h-full justify-end relative cursor-pointer group"
+                            tabIndex={0}
+                            role="graphics-symbol"
+                            aria-label={`${d.day}: ${d.v} tasks (${d.label})`}
+                            className="flex flex-col gap-1.5 h-full justify-end relative cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-lg p-0.5"
                             onMouseEnter={() => setHoveredBar(i)}
                             onMouseLeave={() => setHoveredBar(null)}
+                            onFocus={() => setHoveredBar(i)}
+                            onBlur={() => setHoveredBar(null)}
                           >
                             {hoveredBar === i && (
-                              <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-[#111318] text-white text-xs font-mono px-3 py-1 rounded-xl shadow-lg whitespace-nowrap z-20">
+                              <div
+                                role="tooltip"
+                                className="absolute -top-10 left-1/2 -translate-x-1/2 bg-[#111318] text-white text-xs font-mono px-3 py-1 rounded-xl shadow-lg whitespace-nowrap z-20 pointer-events-none animate-in fade-in zoom-in-95 duration-150"
+                              >
                                 {d.v} tasks ({d.label})
                               </div>
                             )}
 
                             <div
-                              className={`w-full rounded-lg transition-all duration-200 ${
+                              className={`w-full rounded-lg transition-all duration-200 group-hover:scale-y-105 origin-bottom ${
                                 isToday
                                   ? 'striped-bar-orange shadow-xs ring-2 ring-stone-900'
                                   : i % 2 === 0 ? 'bg-violet-300' : 'bg-lime-400'
@@ -719,10 +760,11 @@ export default function Dashboard() {
                   <div role="tablist" aria-label="Filter deliverables" className="inline-flex items-center gap-1 bg-stone-100 p-1 rounded-full border border-stone-200/50">
 
                     <button
+                      type="button"
                       role="tab"
                       aria-selected={workTab === 'todo'}
                       onClick={() => setWorkTab('todo')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                         workTab === 'todo'
                           ? 'bg-white text-stone-900 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
@@ -732,10 +774,11 @@ export default function Dashboard() {
                     </button>
 
                     <button
+                      type="button"
                       role="tab"
                       aria-selected={workTab === 'done'}
                       onClick={() => setWorkTab('done')}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                         workTab === 'done'
                           ? 'bg-white text-stone-900 shadow-xs'
                           : 'text-stone-600 hover:text-stone-900'
@@ -748,7 +791,7 @@ export default function Dashboard() {
 
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 view-transition" key={workTab}>
                   {filteredWork.length === 0 ? (
                     <div className="p-8 text-center text-xs font-medium text-stone-400 bg-stone-50/50 rounded-2xl border border-stone-200/50">
                       {searchQuery ? `No tasks match "${searchQuery}"` : workTab === 'done' ? 'No completed tasks yet.' : 'No active tasks to do. Create a new task to get started!'}
@@ -757,16 +800,26 @@ export default function Dashboard() {
                     filteredWork.map(task => (
                       <div
                         key={task.id}
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Task: ${task.title}. Due ${task.due || 'soon'}. Status: ${task.tab === 'done' ? 'completed' : 'in progress'}`}
                         onClick={() => setSelectedTask(task)}
-                        className="flex items-center justify-between p-3.5 rounded-2xl bg-stone-50/70 hover:bg-stone-100/80 border border-stone-200/50 transition-all cursor-pointer group"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedTask(task);
+                          }
+                        }}
+                        className="flex items-center justify-between p-3.5 rounded-2xl bg-stone-50/70 hover:bg-stone-100/80 border border-stone-200/50 transition-all cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 active:scale-[0.99]"
                       >
 
                         <div className="flex items-center gap-3 min-w-0">
 
                           <button
                             type="button"
+                            aria-label={task.tab === 'done' ? `Mark "${task.title}" as incomplete` : `Mark "${task.title}" as complete`}
                             onClick={(e) => toggleTaskDone(e, task.id)}
-                            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
+                            className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all shrink-0 active:scale-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                               task.tab === 'done'
                                 ? 'bg-lime-500 border-lime-600 text-white'
                                 : 'border-stone-300 bg-white hover:border-stone-400'
@@ -825,7 +878,15 @@ export default function Dashboard() {
                             {task.due}
                           </span>
 
-                          <button className="text-stone-400 hover:text-stone-700 p-1 cursor-pointer">
+                          <button
+                            type="button"
+                            aria-label={`View details for ${task.title}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedTask(task);
+                            }}
+                            className="text-stone-400 hover:text-stone-700 p-1 rounded-lg hover:bg-stone-200/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
+                          >
                             <MoreHorizontalIcon size={16} />
                           </button>
 

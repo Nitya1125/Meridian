@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import CreateTaskModal, { getMemberColor } from '@/components/CreateTaskModal'
 import TaskDetailDrawer from '@/components/TaskDetailDrawer'
 import {
@@ -761,7 +762,7 @@ function getTaskDotColor(task, members = []) {
 }
 
 export default function CalendarPage() {
-  const { activeOrgId } = useOrg() || {}
+  const { activeOrg, activeOrgId } = useOrg() || {}
   const { fullName, initials, user } = useCurrentUser()
 
   // Centralized Tasks Context (Shared live across Calendar, Dashboard, Kanban, and DynamicHeader)
@@ -1301,10 +1302,12 @@ export default function CalendarPage() {
       { id: 'today', title: 'Due Today', icon: ZapIcon, count: dueToday.length, color: 'text-amber-600 bg-amber-50 border-amber-200', items: dueToday },
       { id: 'week', title: 'Upcoming This Week', icon: CalendarIcon, count: dueThisWeek.length, color: 'text-indigo-600 bg-indigo-50 border-indigo-200', items: dueThisWeek },
       { id: 'overdue', title: 'Overdue Deliverables', icon: AlertCircleIcon, count: overdue.length, color: 'text-rose-600 bg-rose-50 border-rose-200', items: overdue },
-      { id: 'later', title: 'Later & Sprint Backlog', icon: TargetIcon, count: later.length, color: 'text-stone-600 bg-stone-50 border-stone-200', items: later },
+      { id: 'later', title: 'Later tasks', icon: TargetIcon, count: later.length, color: 'text-stone-600 bg-stone-50 border-stone-200', items: later },
       { id: 'completed', title: 'Completed Deliverables', icon: CheckIcon, count: completed.length, color: 'text-lime-600 bg-lime-50 border-lime-200', items: completed }
     ]
   }, [filteredTasks])
+
+  if (!activeOrg) return <WorkspaceSetupPage />
 
   return (
     <ProtectedRoute>
@@ -1312,7 +1315,7 @@ export default function CalendarPage() {
         <Sidebar />
 
         <div className="flex-1 min-w-0 flex flex-col overflow-y-auto">
-          <main className="flex-1 p-6 lg:p-8 max-w-[1680px] mx-auto w-full">
+          <main className="flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:p-8 pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-8 max-w-[1680px] mx-auto w-full">
             <DynamicHeader
               onOpenNewTask={() => setIsCreateModalOpen(true)}
               onOpenSearch={() => {
@@ -1324,16 +1327,16 @@ export default function CalendarPage() {
             {/* ── TOP ACTION & TITLE BAR ── */}
             <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h1 className="text-[32px] font-extrabold leading-none tracking-tight text-stone-900 lg:text-[38px]">
+                <h1 className="text-3xl sm:text-[32px] font-extrabold leading-tight tracking-tight text-stone-900 lg:text-[38px]">
                   Schedule &amp; <span className="font-serif-italic font-normal text-violet-700">Calendar</span>
                 </h1>
                 <p className="mt-1.5 text-[13.5px] font-medium text-stone-500">
-                  Sprint velocity, real task deadlines &amp; team sync timeline.
+                  Task deadlines, team schedules, and upcoming work in one view.
                 </p>
               </div>
 
               {/* ── VIEW SWITCHER CAPSULE ── */}
-              <div className="flex items-center gap-2">
+              <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
                 {isDockCollapsed && (
                   <button
                     type="button"
@@ -1344,47 +1347,60 @@ export default function CalendarPage() {
                     <span>⇤ Show Dock</span>
                   </button>
                 )}
-                <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200/80 shadow-2xs">
+                <div
+                  role="tablist"
+                  aria-label="Calendar view mode"
+                  className="flex w-full max-w-full items-center gap-1 overflow-x-auto overscroll-x-contain bg-stone-100 p-1 rounded-2xl border border-stone-200/80 shadow-2xs sm:w-auto"
+                >
                   {/* Mode 1: Day Focus (Editorial Design) */}
                   <button
                     type="button"
+                    role="tab"
+                    id="tab-focus"
+                    aria-selected={viewMode === 'focus'}
                     onClick={() => setViewMode('focus')}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                       viewMode === 'focus'
                         ? 'bg-[#111318] text-white shadow-xs'
                         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
                     }`}
                   >
-                    <ClockIcon size={13} className={viewMode === 'focus' ? 'text-lime-400' : 'text-stone-400'} />
+                    <ClockIcon size={13} className={viewMode === 'focus' ? 'text-lime-400' : 'text-stone-400'} aria-hidden="true" />
                     <span>Day Focus</span>
                   </button>
 
                   {/* Mode 2: 7-Day Sprint Planner */}
                   <button
                     type="button"
+                    role="tab"
+                    id="tab-week"
+                    aria-selected={viewMode === 'week'}
                     onClick={() => setViewMode('week')}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                       viewMode === 'week'
                         ? 'bg-[#111318] text-white shadow-xs'
                         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
                     }`}
                   >
-                    <CalendarIcon size={13} className={viewMode === 'week' ? 'text-lime-400' : 'text-stone-400'} />
-                    <span>7-Day Sprint Planner</span>
+                    <CalendarIcon size={13} className={viewMode === 'week' ? 'text-lime-400' : 'text-stone-400'} aria-hidden="true" />
+                    <span className="hidden sm:inline">7-day week</span><span className="sm:hidden">Week</span>
                   </button>
 
                   {/* Mode 3: Deliverables Agenda */}
                   <button
                     type="button"
+                    role="tab"
+                    id="tab-agenda"
+                    aria-selected={viewMode === 'agenda'}
                     onClick={() => setViewMode('agenda')}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                    className={`flex shrink-0 items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                       viewMode === 'agenda'
                         ? 'bg-[#111318] text-white shadow-xs'
                         : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/60'
                     }`}
                   >
-                    <FilterIcon size={13} className={viewMode === 'agenda' ? 'text-lime-400' : 'text-stone-400'} />
-                    <span>Deliverables Agenda</span>
+                    <FilterIcon size={13} className={viewMode === 'agenda' ? 'text-lime-400' : 'text-stone-400'} aria-hidden="true" />
+                    <span className="hidden sm:inline">Task agenda</span><span className="sm:hidden">Agenda</span>
                   </button>
                 </div>
 
@@ -1395,25 +1411,40 @@ export default function CalendarPage() {
                     setCreateModalDueDate(selectedDateStr || formatLocalDate(new Date()))
                     setIsCreateModalOpen(true)
                   }}
-                  className="tactile flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+                  aria-label="Create new task"
+                  className="tactile flex w-full items-center justify-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer sm:w-auto active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
                 >
-                  <PlusIcon size={14} />
-                  <span>New Deliverable</span>
+                  <PlusIcon size={14} aria-hidden="true" />
+                  <span>New task</span>
                 </button>
               </div>
             </div>
 
             {/* ── SEARCH & AIM DESCRIPTOR STRIP ── */}
             <div className="mb-6 p-3 rounded-2xl bg-white border border-stone-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-1 text-xs">
-                <SearchIcon size={15} className="text-stone-400" />
+              <div className="relative flex items-center gap-2.5 flex-1 text-xs">
+                <SearchIcon size={15} className="text-stone-400 shrink-0 pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setSearchQuery('')
+                  }}
+                  aria-label="Filter schedule by task name, milestone, or priority"
                   placeholder="Filter schedule by task name, milestone, priority..."
-                  className="w-full bg-transparent outline-none text-stone-800 placeholder:text-stone-400 font-sans"
+                  className="w-full bg-transparent outline-none text-stone-800 placeholder:text-stone-400 font-sans pr-6"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear filter query"
+                    className="w-4 h-4 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-800 flex items-center justify-center text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-2 text-xs font-mono text-stone-500 shrink-0">
@@ -2298,7 +2329,7 @@ export default function CalendarPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold text-stone-700 mb-1">
                       Platform

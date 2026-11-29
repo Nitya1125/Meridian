@@ -1,6 +1,16 @@
+import {
+    isDemoPreviewSession,
+    getDemoState,
+    updateDemoState,
+    createDemoOrganization
+} from "./demoPreview"
 const API_URL = "/api/organizations";
 
 export const createOrganization = async (data) => {
+    if (isDemoPreviewSession()) {
+        const organization = createDemoOrganization(data)
+        return { success: true, organization_id: organization.id, invite_code: organization.invite_code, created_by: organization.created_by, message: "Workspace created in this local preview." }
+    }
     const response = await fetch(`${API_URL}/create`, {
         method: "POST",
         headers: {
@@ -13,6 +23,10 @@ export const createOrganization = async (data) => {
 };
 
 export const verifyOrganizationCode = async (code) => {
+    if (isDemoPreviewSession()) {
+        const organization = getDemoState().organizations.find((item) => String(item.invite_code || item.code) === String(code))
+        return organization ? { success: true, organization } : { success: false, message: "No sample workspace uses that code." }
+    }
     const response = await fetch(`${API_URL}/create/verify-otp`, {
         method: "POST",
         headers: {
@@ -27,6 +41,7 @@ export const verifyOrganizationCode = async (code) => {
 };
 
 export const joinOrganization = async (organization_id) => {
+    if (isDemoPreviewSession()) return { success: true, message: "Join request previewed locally; no request was sent." }
     const response = await fetch(`${API_URL}/join`, {
         method: "POST",
         headers: {
@@ -41,6 +56,7 @@ export const joinOrganization = async (organization_id) => {
 };
 
 export const acceptJoinRequest = async (join_request) => {
+    if (isDemoPreviewSession()) return { success: true, message: "Join request updated in local preview." }
     const response = await fetch(`${API_URL}/join/accept`, {
         method: "POST",
         headers: {
@@ -56,6 +72,7 @@ export const acceptJoinRequest = async (join_request) => {
 
 
 export const rejectJoinRequest = async (join_request) => {
+    if (isDemoPreviewSession()) return { success: true, message: "Join request updated in local preview." }
     const response = await fetch(`${API_URL}/join/reject`, {
         method: "POST",
         headers: {
@@ -70,6 +87,7 @@ export const rejectJoinRequest = async (join_request) => {
 };
 
 export const getNotifications = async() =>{
+    if (isDemoPreviewSession()) return { success: true, notification: [] }
     const response = await fetch("/api/notification",{
         method: "GET",
         headers:{
@@ -81,6 +99,7 @@ export const getNotifications = async() =>{
 }
 
 export const getAllOrganization = async() =>{
+    if (isDemoPreviewSession()) return { success: true, organizations: getDemoState().organizations }
     const response = await fetch(`${API_URL}`,{
         method: "GET",
         headers:{
@@ -92,6 +111,7 @@ export const getAllOrganization = async() =>{
 }
 
 export const getPendingJoinRequests = async() => {
+    if (isDemoPreviewSession()) return { success: true, requests: [] }
     const response = await fetch("/api/organizations", {
         method: "GET",
         headers: {
@@ -104,6 +124,7 @@ export const getPendingJoinRequests = async() => {
 
 
 export const handleOrganizationUsers = async (organization_id) =>{
+    if (isDemoPreviewSession()) return { success: true, members: getDemoState().members }
     const response = await fetch(`${API_URL}/member?organization_id=${organization_id}`,{
         method: "GET",
         headers:{
@@ -115,6 +136,7 @@ export const handleOrganizationUsers = async (organization_id) =>{
 }
 
 export const inviteOrganizationUser = async (email, organizationId) => {
+    if (isDemoPreviewSession()) return { success: true, status: 200, message: "Invite previewed locally; no email was sent." }
     try {
         const response = await fetch("/api/organizations/invite", {
             method: "POST",
@@ -143,6 +165,7 @@ export const inviteOrganizationUser = async (email, organizationId) => {
 };
 
 export const acceptOrganizationInvitation = async (token) => {
+    if (isDemoPreviewSession()) return { success: false, status: 400, message: "Invitation links are not available in local preview." }
     try {
         let response = await fetch("/api/organizations/invite/accept", {
             method: "POST",
@@ -179,6 +202,7 @@ export const acceptOrganizationInvitation = async (token) => {
 };
 
 export const declineOrganizationInvitation = async (token) => {
+    if (isDemoPreviewSession()) return { success: false, status: 400, message: "Invitation links are not available in local preview." }
     try {
         let response = await fetch("/api/organizations/invite/decline", {
             method: "POST",
@@ -218,6 +242,11 @@ export const declineOrganizationInvitation = async (token) => {
 };
 
 export const deleteOrganization = async (organizationId) => {
+    if (isDemoPreviewSession()) {
+        const state = getDemoState()
+        updateDemoState({ ...state, organizations: state.organizations.filter((org) => String(org.id) !== String(organizationId)) })
+        return { success: true }
+    }
     try {
         const response = await fetch(`${API_URL}/delete`, {
             method: "DELETE",

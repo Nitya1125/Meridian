@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import CreateTaskModal, { getMemberColor, getMemberInitials, getMemberFullName } from '@/components/CreateTaskModal'
 import TaskDetailDrawer from '@/components/TaskDetailDrawer'
 import WorkflowGuideModal from '@/components/WorkflowGuideModal'
@@ -16,7 +17,6 @@ import {
   CheckIcon, CheckDoubleIcon, ClockIcon, ArrowUpRightIcon,
   ClipboardIcon, TargetIcon, ZapIcon, GripVerticalIcon,
   ListIcon, KanbanBoardIcon, WorkflowIcon, LayersIcon, CheckCircleIcon,
-  RocketIcon,
   IconlyTasks, IconlyCalendar, IconlyActivity, IconlyWorkflow,
   IconlySearch, IconlyPlus, IconlyChat
 } from '@/components/Icons'
@@ -26,8 +26,8 @@ import {
   Sparkles, Layers, SlidersHorizontal, ArrowRight, Eye, RefreshCw
 } from 'lucide-react'
 import {
-  PARALLEL_TRACKS, DEFAULT_TRACK, getTaskTrack,
-  isTaskParallel, groupTasksByParallelTracks
+  PARALLEL_TRACKS, getTaskTrack,
+  groupTasksByParallelTracks
 } from '@/Lib/parallelTracks'
 import { PASTEL, taskHealth } from '@/Lib/meridianTheme'
 import { toast } from 'react-hot-toast'
@@ -41,7 +41,7 @@ const COLUMNS_CONFIG = [
   { id: 'TODO', title: 'To do', tint: 'stone', badge: 'Ready', desc: 'Backlog & Scope Ready' },
   { id: 'IN_PROGRESS', title: 'In progress', tint: 'peach', badge: 'In Flight', desc: 'Active Development' },
   { id: 'REVIEW', title: 'Under review', tint: 'sky', badge: 'Verification', desc: 'QA & Peer Review' },
-  { id: 'DONE', title: 'Done', tint: 'mint', badge: 'Shipped', desc: 'Completed & Verified' },
+  { id: 'DONE', title: 'Done', tint: 'mint', badge: 'Complete', desc: 'Completed work' },
 ]
 
 const tagPills = {
@@ -58,7 +58,10 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function formatDueDate(dueDateStr) {
   if (!dueDateStr) return 'No date';
   try {
-    const d = new Date(dueDateStr);
+    const dateOnly = String(dueDateStr).match(/^(\d{4})-(\d{2})-(\d{2})/)
+    const d = dateOnly
+      ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+      : new Date(dueDateStr);
     if (isNaN(d.getTime())) return dueDateStr;
     return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
   } catch {
@@ -268,10 +271,20 @@ function KanbanTaskCard({
   return (
     <div
       draggable={true}
+      role="article"
+      tabIndex={0}
+      aria-grabbed={isBeingDragged}
+      aria-label={`Task ${task.taskId || ''}: ${task.title}. Priority ${task.priority || 'Medium'}. ${isDone ? 'Completed' : 'Active'}`}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={() => onOpen(task)}
-      className={`bg-white rounded-3xl p-5 border shadow-xs hover:shadow-md bento-card-interactive cursor-grab active:cursor-grabbing group relative transition-all ${
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpen(task);
+        }
+      }}
+      className={`bg-white rounded-3xl p-5 border shadow-xs hover:shadow-md bento-card-interactive cursor-grab active:cursor-grabbing group relative transition-all active:scale-[0.985] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
         isBeingDragged
           ? 'card-dragging shadow-xl rotate-1 opacity-60 ring-2 ring-lime-400/60'
           : isDone
@@ -293,21 +306,10 @@ function KanbanTaskCard({
         {task.track && (
           <span
             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${task.track.bg || 'bg-stone-100'} ${task.track.text || 'text-stone-700'} ${task.track.border || 'border-stone-200'} font-mono flex items-center gap-1 shadow-2xs`}
-            title={task.track.name}
+            title={`Suggested workstream · ${task.track.name}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${task.track.dot || 'bg-stone-500'}`} />
-            {task.track.code || 'TRK'}
-          </span>
-        )}
-
-        {/* Parallel Concurrency Tag */}
-        {task.isParallel && (
-          <span
-            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-0.5 shadow-2xs"
-            title="Non-blocking concurrent task"
-          >
-            <ZapIcon size={10} className="text-amber-500 fill-amber-500" />
-            <span>Parallel</span>
+            {task.track.shortName || 'Workstream'}
           </span>
         )}
 
@@ -329,8 +331,18 @@ function KanbanTaskCard({
         <span className="text-[10px] font-mono font-bold text-stone-400 block mb-0.5">
           {task.taskId}
         </span>
-        <h3 className={`text-sm font-bold text-stone-900 group-hover:text-violet-700 tracking-tight leading-snug font-urbanist ${isDone ? 'line-through text-stone-400' : ''}`}>
-          {task.title}
+        <h3 className="text-sm font-bold tracking-tight leading-snug font-urbanist">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpen(task)
+            }}
+            className={`text-left text-stone-900 group-hover:text-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-sm ${isDone ? 'line-through text-stone-400' : ''}`}
+            aria-label={`Open task: ${task.title}`}
+          >
+            {task.title}
+          </button>
         </h3>
       </div>
 
@@ -457,7 +469,7 @@ function KanbanTaskCard({
           <div className="flex items-center justify-between w-full text-[11px] text-stone-500 pt-0.5">
             <span className="flex items-center gap-1 text-emerald-700 font-bold">
               <CheckCircle2 size={13} className="text-emerald-600" />
-              <span>Shipped & Verified</span>
+              <span>Done</span>
             </span>
             <button
               type="button"
@@ -495,16 +507,15 @@ export default function KanbanPage() {
   const [workflowGuideOpen, setWorkflowGuideOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [createModalOpen, setCreateModalOpen] = useState(false)
-  const [targetColId, setTargetColId] = useState('TODO')
-  const [targetTrackId, setTargetTrackId] = useState(null)
   const [selectedTask, setSelectedTask] = useState(null)
   const [draggedTask, setDraggedTask] = useState(null)
   const [dragSourceColId, setDragSourceColId] = useState(null)
   const [dragOverColId, setDragOverColId] = useState(null)
+  const [prioritySort, setPrioritySort] = useState(false)
 
   // Map raw tasks with real assignees, parallel track resolution, and format
   const mappedTasks = useMemo(() => {
-    return rawTasks.map(task => {
+    const mapped = rawTasks.map(task => {
       const tid = task.task_id || task.id
       const assignedUser = members.find(m => String(m.id) === String(task.assigned_to))
 
@@ -523,7 +534,6 @@ export default function KanbanPage() {
       const normStatus = normalizeStatus(task.status)
       const normPriority = (task.priority || 'MEDIUM').toUpperCase()
       const resolvedTrack = getTaskTrack(task)
-      const isParallel = isTaskParallel(task)
 
       return {
         ...task,
@@ -536,7 +546,6 @@ export default function KanbanPage() {
         priority: normPriority,
         track: resolvedTrack,
         track_id: task.track_id || resolvedTrack.id,
-        isParallel,
         due: formatDueDate(task.due_date),
         due_date: task.due_date,
         assignees,
@@ -547,7 +556,12 @@ export default function KanbanPage() {
         hasMockup: Boolean(task.has_mockup)
       }
     })
-  }, [rawTasks, members])
+
+    if (!prioritySort) return mapped
+
+    const priorityRank = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
+    return [...mapped].sort((a, b) => (priorityRank[a.priority] ?? 4) - (priorityRank[b.priority] ?? 4))
+  }, [rawTasks, members, prioritySort])
 
   // Group into canonical 4 columns
   const columns = useMemo(() => {
@@ -568,14 +582,6 @@ export default function KanbanPage() {
   // Parallel Streams grouping
   const parallelTrackGroups = useMemo(() => {
     return groupTasksByParallelTracks(mappedTasks)
-  }, [mappedTasks])
-
-  const activeParallelStreamsCount = useMemo(() => {
-    return parallelTrackGroups.filter(g => g.tasks.length > 0).length
-  }, [parallelTrackGroups])
-
-  const parallelTasksCount = useMemo(() => {
-    return mappedTasks.filter(t => t.isParallel).length
   }, [mappedTasks])
 
   // Filter tasks helper for column or swimlane views
@@ -607,21 +613,32 @@ export default function KanbanPage() {
       })
       const targetTitle = COLUMNS_CONFIG.find(c => c.id === toColId)?.title || toColId
       toast.success(`Task moved to ${targetTitle}`)
+      return true
     } catch (err) {
       toast.error(err.message || 'Failed to move task')
+      return false
     }
   }
 
   const handleUpdateTask = async (partialData) => {
     try {
       await updateTaskInContext(partialData)
-      toast.success('Task updated successfully')
+      const selectedTaskPatch = { ...partialData }
+      if (partialData.assign_to !== undefined) {
+        selectedTaskPatch.assigned_to = partialData.assign_to
+      }
+      if (partialData.assigned_to !== undefined) {
+        selectedTaskPatch.assign_to = partialData.assigned_to
+      }
+      if (partialData.due_date !== undefined) {
+        selectedTaskPatch.due = partialData.due_date
+      }
       // Keep selected task in sync
       setSelectedTask(prev => {
         if (!prev) return null
         const currId = prev.task_id || prev.id
         if (String(currId) === String(partialData.task_id)) {
-          return { ...prev, ...partialData }
+          return { ...prev, ...selectedTaskPatch }
         }
         return prev
       })
@@ -695,6 +712,10 @@ export default function KanbanPage() {
   const highPriorityCount = allTasks.filter(t => t.priority === 'CRITICAL' || t.priority === 'HIGH').length
   const completionPct = totalTasksCount > 0 ? Math.round((completedCount / totalTasksCount) * 100) : 0
 
+  if (!activeOrg) {
+    return <WorkspaceSetupPage />
+  }
+
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen w-full bg-[#FAF8F5]">
@@ -702,17 +723,13 @@ export default function KanbanPage() {
         <Sidebar />
 
         {/* Main Kanban Content */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           {/* Top Dynamic Header */}
           <DynamicHeader
             columns={columns}
             allTasks={allTasks}
-            onOpenNewTask={() => {
-              setTargetColId('TODO')
-              setTargetTrackId(null)
-              setCreateModalOpen(true)
-            }}
+            onOpenNewTask={() => setCreateModalOpen(true)}
             onOpenSearch={() => {
               const evt = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })
               window.dispatchEvent(evt)
@@ -723,14 +740,14 @@ export default function KanbanPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-7">
             <div className="flex flex-col sm:flex-row sm:items-center gap-4">
               <div>
-                <h1 className="text-[32px] font-extrabold leading-none tracking-tight text-stone-900 lg:text-[38px] font-urbanist">
+                <h1 className="text-2xl sm:text-[32px] font-extrabold leading-tight tracking-tight text-stone-900 lg:text-[38px] font-urbanist">
                   {viewMode === 'workflow' ? (
                     <>
-                      Project <span className="font-serif italic font-normal text-violet-700">architecture</span> & workflow
+                      Tasks <span className="font-serif italic font-normal text-violet-700">& workflow</span>
                     </>
                   ) : (
                     <>
-                      Sprint{' '}
+                      Tasks{' '}
                       <span className="font-serif italic font-normal text-violet-700">
                         {viewMode === 'timeline' ? 'timeline' : viewMode === 'analytics' ? 'analytics' : viewMode === 'list' ? 'list' : 'board'}
                       </span>
@@ -739,106 +756,136 @@ export default function KanbanPage() {
                 </h1>
                 <p className="mt-1.5 text-[13.5px] font-medium text-stone-500">
                   {viewMode === 'workflow'
-                    ? 'Structural topology, module dependencies & CI/CD delivery pipelines.'
-                    : activeOrg ? `${activeOrg.name} — concurrent parallel streams & 1-click stage transitions.` : 'Select an organization to manage tasks.'}
+                    ? 'Follow each task from To do through review to Done.'
+                    : activeOrg ? `${activeOrg.name} — clear stages, visible ownership, and one-click handoffs.` : 'Select an organization to manage tasks.'}
                 </p>
               </div>
 
               {/* View Switcher Capsule */}
-              <div className="flex items-center gap-1 bg-stone-200/70 p-1 rounded-2xl overflow-x-auto">
+              <div
+                role="tablist"
+                aria-label="Task board views"
+                className="flex max-w-full items-center gap-1 bg-stone-200/70 p-1 rounded-2xl overflow-x-auto overscroll-x-contain"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  id="tab-board"
+                  aria-selected={viewMode === 'board'}
+                  aria-controls="panel-board"
                   onClick={() => setViewMode('board')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                     viewMode === 'board'
                       ? 'bg-[#111318] text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <IconlyTasks size={14} active={viewMode === 'board'} />
+                  <IconlyTasks size={14} active={viewMode === 'board'} aria-hidden="true" />
                   <span>Board</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  id="tab-list"
+                  aria-selected={viewMode === 'list'}
+                  aria-controls="panel-list"
                   onClick={() => setViewMode('list')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                     viewMode === 'list'
                       ? 'bg-[#111318] text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <ListIcon size={13} />
+                  <ListIcon size={13} aria-hidden="true" />
                   <span>List</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  id="tab-timeline"
+                  aria-selected={viewMode === 'timeline'}
+                  aria-controls="panel-timeline"
                   onClick={() => setViewMode('timeline')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                     viewMode === 'timeline'
                       ? 'bg-[#111318] text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <IconlyCalendar size={14} active={viewMode === 'timeline'} />
+                  <IconlyCalendar size={14} active={viewMode === 'timeline'} aria-hidden="true" />
                   <span>Timeline</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  id="tab-analytics"
+                  aria-selected={viewMode === 'analytics'}
+                  aria-controls="panel-analytics"
                   onClick={() => setViewMode('analytics')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                     viewMode === 'analytics'
                       ? 'bg-[#111318] text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <IconlyActivity size={14} active={viewMode === 'analytics'} />
+                  <IconlyActivity size={14} active={viewMode === 'analytics'} aria-hidden="true" />
                   <span>Analytics</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  id="tab-workflow"
+                  aria-selected={viewMode === 'workflow'}
+                  aria-controls="panel-workflow"
                   onClick={() => setViewMode('workflow')}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap group active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                     viewMode === 'workflow'
                       ? 'bg-[#111318] text-white shadow-xs'
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  <IconlyWorkflow size={14} active={viewMode === 'workflow'} />
+                  <IconlyWorkflow size={14} active={viewMode === 'workflow'} aria-hidden="true" />
                   <span>Workflow</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-lime-400 animate-pulse ml-0.5" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-lime-400 animate-pulse ml-0.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
             {/* Quick Actions & Workflow Guide Pill */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setWorkflowGuideOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-extrabold text-amber-900 shadow-2xs transition-all cursor-pointer"
-                title="View Sprint Stages & Parallel Concurrency Rules"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-extrabold text-amber-900 shadow-2xs transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                title="See how tasks move from To do to Done"
+                aria-label="Open Workflow Guide"
               >
-                <HelpCircle size={14} className="text-amber-600" />
+                <HelpCircle size={14} className="text-amber-600" aria-hidden="true" />
                 <span>Workflow Guide</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(window.location.href)
                   toast.success('Link copied to clipboard!')
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-white border border-stone-200/80 text-xs font-bold text-stone-700 hover:bg-stone-50 shadow-2xs transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-white border border-stone-200/80 text-xs font-bold text-stone-700 hover:bg-stone-50 shadow-2xs transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
+                aria-label="Share workspace task link"
               >
-                <ShareIcon size={14} />
+                <ShareIcon size={14} aria-hidden="true" />
                 <span>Share</span>
               </button>
 
               <button
-                onClick={() => toast.success('Tasks sorted by priority')}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-white border border-stone-200/80 text-xs font-bold text-stone-700 hover:bg-stone-50 shadow-2xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => setPrioritySort(current => !current)}
+                aria-pressed={prioritySort}
+                title={prioritySort ? 'Clear priority sort' : 'Sort tasks from highest to lowest priority'}
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl border text-xs font-bold shadow-2xs transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${prioritySort ? 'bg-[#111318] border-stone-900 text-white' : 'bg-white border-stone-200/80 text-stone-700 hover:bg-stone-50'}`}
               >
-                <SortIcon size={14} />
-                <span>Priority Sort</span>
+                <SortIcon size={14} aria-hidden="true" />
+                <span>{prioritySort ? 'Priority · Highest first' : 'Sort by priority'}</span>
               </button>
             </div>
           </div>
@@ -848,14 +895,28 @@ export default function KanbanPage() {
             <>
               {/* ── Search Input ── */}
               <div className="relative mb-6 group">
-                <IconlySearch size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-hover:text-stone-700 transition-colors" />
+                <IconlySearch size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-hover:text-stone-700 transition-colors pointer-events-none" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') setSearchQuery('')
+                  }}
+                  aria-label="Search tasks by title, description, track, or priority"
                   placeholder="Search tasks by title, description, track (Frontend, Backend), or priority..."
-                  className="w-full pl-10 pr-4 py-2.5 text-xs font-medium bg-white rounded-2xl border border-stone-200/80 shadow-2xs outline-none focus:border-stone-400 font-sans"
+                  className="w-full pl-10 pr-10 py-2.5 text-xs font-medium bg-white rounded-2xl border border-stone-200/80 shadow-2xs outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 font-sans transition-all"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search query"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-800 flex items-center justify-center text-xs font-bold transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-stone-900"
+                  >
+                    ×
+                  </button>
+                )}
               </div>
 
               {/* ── Bento KPI Metric Banners ── */}
@@ -864,7 +925,7 @@ export default function KanbanPage() {
                   icon={ClipboardIcon}
                   badge={`${totalTasksCount} Total Tasks`}
                   value={String(totalTasksCount)}
-                  label="Active Tasks"
+                  label="Total Tasks"
                   theme="purple"
                 />
                 <MetricCard
@@ -878,14 +939,14 @@ export default function KanbanPage() {
                   icon={TargetIcon}
                   badge={`${completionPct}% Completed`}
                   value={`${completionPct}%`}
-                  label="Sprint Progress"
+                  label="Task completion"
                   theme="sky"
                 />
                 <MetricCard
-                  icon={RocketIcon}
-                  badge={`${activeParallelStreamsCount} Active Streams`}
-                  value={`${parallelTasksCount} Parallel`}
-                  label="Concurrency Streams"
+                  icon={ZapIcon}
+                  value={String(highPriorityCount)}
+                  badge={`${highPriorityCount} High / critical`}
+                  label="High priority"
                   theme="lime"
                 />
               </div>
@@ -909,11 +970,7 @@ export default function KanbanPage() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setTargetColId('TODO')
-                  setTargetTrackId(null)
-                  setCreateModalOpen(true)
-                }}
+                onClick={() => setCreateModalOpen(true)}
                 className="px-5 py-2.5 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-2"
               >
                 <IconlyPlus size={14} className="text-stone-400 group-hover:text-stone-800 transition-colors" />
@@ -927,9 +984,9 @@ export default function KanbanPage() {
               {/* ══════════════════════════════════════════════════════════ */}
               {viewMode === 'board' && (
                 <>
-                  {/* ── Parallel Concurrency HUD & Layout Bar ── */}
+                  {/* ── Suggested workstreams and board layout ── */}
                   <div className="mb-6 p-4 rounded-3xl bg-white border border-stone-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    {/* Left: Concurrency Telemetry & Stream Indicators */}
+                    {/* Suggested workstream filters */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                       <div className="w-9 h-9 rounded-2xl bg-amber-400 text-stone-950 font-bold flex items-center justify-center shadow-xs shrink-0">
                         <ZapIcon size={16} />
@@ -937,14 +994,15 @@ export default function KanbanPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-extrabold text-stone-900 font-urbanist tracking-tight">
-                            Parallel Streams Concurrency Engine
+                            Suggested workstreams
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            Active
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-stone-100 text-stone-600 border border-stone-200">
+                            Auto-classified
                           </span>
                         </div>
+                        <p className="text-[10px] text-stone-500 mt-0.5">Suggested from each task’s title and notes.</p>
                         <div className="flex flex-wrap items-center gap-2 mt-1">
-                          <span className="text-[11px] text-stone-500 font-medium">Streams:</span>
+                          <span className="text-[11px] text-stone-500 font-medium">Workstreams:</span>
                           {PARALLEL_TRACKS.map(track => {
                             const count = mappedTasks.filter(t => t.track?.id === track.id).length
                             return (
@@ -969,7 +1027,7 @@ export default function KanbanPage() {
                       </div>
                     </div>
 
-                    {/* Right: Board Layout Switcher (Canonical Columns vs Parallel Swimlanes) */}
+                    {/* Right: Board Layout Switcher */}
                     <div className="flex items-center gap-2 self-start lg:self-auto shrink-0">
                       <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-2xl border border-stone-200/70">
                         <button
@@ -994,8 +1052,7 @@ export default function KanbanPage() {
                           }`}
                         >
                           <LayersIcon size={13} />
-                          <span>Parallel Swimlanes</span>
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                          <span>Workstream lanes</span>
                         </button>
                       </div>
 
@@ -1016,7 +1073,7 @@ export default function KanbanPage() {
                   {/* SUB-VIEW A: CANONICAL 4 COLUMNS                            */}
                   {/* ══════════════════════════════════════════════════════════ */}
                   {boardLayout === 'columns' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-start mb-12">
+                    <div className="mb-12 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-4 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:pb-0 lg:grid-cols-4">
                       {columns.map(col => {
                         const isDragOver = dragOverColId === col.id
                         const filteredTasks = col.tasks.filter(filterTask)
@@ -1027,7 +1084,7 @@ export default function KanbanPage() {
                             onDragOver={(e) => handleDragOver(e, col.id)}
                             onDragLeave={(e) => handleDragLeave(e, col.id)}
                             onDrop={(e) => handleDrop(e, col.id)}
-                            className={`flex flex-col gap-3.5 p-2 rounded-3xl transition-all duration-200 ${
+                            className={`min-w-[min(86vw,22rem)] snap-start flex flex-col gap-3.5 p-2 rounded-3xl transition-all duration-200 md:min-w-0 ${
                               isDragOver ? 'drag-over-column' : 'bg-transparent'
                             }`}
                           >
@@ -1047,17 +1104,13 @@ export default function KanbanPage() {
                                 </span>
                               </div>
 
-                              <button
-                                onClick={() => {
-                                  setTargetColId(col.id)
-                                  setTargetTrackId(selectedTrackFilter !== 'ALL' ? selectedTrackFilter : null)
-                                  setCreateModalOpen(true)
-                                }}
+                                {col.id === 'TODO' && <button
+                                  onClick={() => setCreateModalOpen(true)}
                                 className="p-1.5 rounded-xl hover:bg-stone-200/70 text-stone-400 hover:text-stone-800 transition-colors cursor-pointer"
-                                title={`Add task in ${col.title}`}
+                                title="Add task to To do"
                               >
                                 <PlusIcon size={14} strokeWidth={2.5} />
-                              </button>
+                              </button>}
                             </div>
 
                             {/* Tasks Container */}
@@ -1082,18 +1135,21 @@ export default function KanbanPage() {
                                 />
                               ))}
 
+                              {filteredTasks.length === 0 && searchQuery.trim() && (
+                                <div className="p-4 rounded-2xl border border-dashed border-stone-200/80 bg-stone-50/50 text-center text-xs text-stone-400 flex flex-col items-center justify-center gap-1 py-6">
+                                  <span className="font-semibold text-stone-600">No matching tasks</span>
+                                  <span className="text-[10.5px] text-stone-400">None in {col.title} match search</span>
+                                </div>
+                              )}
+
                               {/* Quick Add Card Placeholder */}
-                              <button
-                                onClick={() => {
-                                  setTargetColId(col.id)
-                                  setTargetTrackId(selectedTrackFilter !== 'ALL' ? selectedTrackFilter : null)
-                                  setCreateModalOpen(true)
-                                }}
+                              {col.id === 'TODO' && <button
+                                onClick={() => setCreateModalOpen(true)}
                                 className="w-full py-3 rounded-2xl border-2 border-dashed border-stone-200 hover:border-stone-400 text-stone-400 hover:text-stone-700 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                               >
                                 <IconlyPlus size={14} className="text-stone-400 group-hover:text-stone-700 transition-colors" />
-                                <span>Add Task in {col.title}</span>
-                              </button>
+                                <span>Add task to To do</span>
+                              </button>}
                             </div>
                           </div>
                         )
@@ -1158,23 +1214,11 @@ export default function KanbanPage() {
                                     </div>
                                   </div>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setTargetColId('TODO')
-                                      setTargetTrackId(track.id)
-                                      setCreateModalOpen(true)
-                                    }}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-stone-900 hover:bg-black text-white text-xs font-bold transition-all cursor-pointer shadow-xs active:scale-95"
-                                  >
-                                    <PlusIcon size={12} />
-                                    <span>Add Task</span>
-                                  </button>
                                 </div>
                               </div>
 
                               {/* Swimlane 4-Columns Grid */}
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-4 bg-stone-50/40">
+                              <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain p-3 bg-stone-50/40 md:grid md:grid-cols-2 md:gap-4 md:overflow-visible md:p-4 lg:grid-cols-4">
                                 {COLUMNS_CONFIG.map(col => {
                                   const colTasksInTrack = trackTasks
                                     .filter(t => t.status === col.id)
@@ -1187,7 +1231,7 @@ export default function KanbanPage() {
                                       onDragOver={(e) => handleDragOver(e, `${track.id}-${col.id}`)}
                                       onDragLeave={(e) => handleDragLeave(e, `${track.id}-${col.id}`)}
                                       onDrop={(e) => handleDrop(e, col.id)}
-                                      className={`flex flex-col gap-3 p-3 rounded-2xl transition-all ${
+                                      className={`min-w-[min(78vw,18rem)] snap-start flex flex-col gap-3 p-3 rounded-2xl transition-all md:min-w-0 ${
                                         isDragOver ? 'bg-lime-50 border-2 border-dashed border-lime-400' : 'bg-white/80 border border-stone-200/70'
                                       }`}
                                     >
@@ -1219,18 +1263,14 @@ export default function KanbanPage() {
                                         {colTasksInTrack.length === 0 && (
                                           <div className="h-28 rounded-2xl border border-dashed border-stone-200 flex flex-col items-center justify-center text-center p-3 text-stone-400">
                                             <span className="text-[11px] font-medium">No tasks in {col.title}</span>
-                                            <button
+                                            {col.id === 'TODO' && <button
                                               type="button"
-                                              onClick={() => {
-                                                setTargetColId(col.id)
-                                                setTargetTrackId(track.id)
-                                                setCreateModalOpen(true)
-                                              }}
+                                              onClick={() => setCreateModalOpen(true)}
                                               className="mt-1.5 text-[10.5px] font-bold text-stone-700 hover:text-stone-900 hover:underline cursor-pointer inline-flex items-center gap-1"
                                             >
                                               <PlusIcon size={10} />
                                               <span>Add</span>
-                                            </button>
+                                            </button>}
                                           </div>
                                         )}
                                       </div>
@@ -1262,11 +1302,7 @@ export default function KanbanPage() {
                     </div>
 
                     <button
-                      onClick={() => {
-                        setTargetColId('TODO')
-                        setTargetTrackId(null)
-                        setCreateModalOpen(true)
-                      }}
+                      onClick={() => setCreateModalOpen(true)}
                       className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#111318] text-white text-xs font-bold hover:bg-black transition-all cursor-pointer shadow-xs"
                     >
                       <PlusIcon size={13} strokeWidth={2.5} />
@@ -1275,16 +1311,16 @@ export default function KanbanPage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
+                    <table className="w-full text-xs text-left" aria-label="Task inventory table">
                       <thead>
                         <tr className="border-b border-stone-200 text-stone-400 font-bold uppercase text-[10px] tracking-wider">
-                          <th className="pb-3 pl-3">Task & ID</th>
-                          <th className="pb-3">Stream</th>
-                          <th className="pb-3">Status</th>
-                          <th className="pb-3">Priority</th>
-                          <th className="pb-3">Assignee</th>
-                          <th className="pb-3">Due Date</th>
-                          <th className="pb-3 pr-3 text-right">Actions</th>
+                          <th scope="col" className="pb-3 pl-3">Task & ID</th>
+                          <th scope="col" className="pb-3">Stream</th>
+                          <th scope="col" className="pb-3">Status</th>
+                          <th scope="col" className="pb-3">Priority</th>
+                          <th scope="col" className="pb-3">Assignee</th>
+                          <th scope="col" className="pb-3">Due Date</th>
+                          <th scope="col" className="pb-3 pr-3 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-stone-100">
@@ -1293,8 +1329,17 @@ export default function KanbanPage() {
                           .map(t => (
                             <tr
                               key={t.id}
+                              tabIndex={0}
+                              role="button"
+                              aria-label={`Open task ${t.taskId || ''}: ${t.title}`}
                               onClick={() => setSelectedTask(t)}
-                              className="hover:bg-stone-50/80 transition-colors cursor-pointer group"
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault()
+                                  setSelectedTask(t)
+                                }
+                              }}
+                              className="hover:bg-stone-50/80 focus-visible:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 transition-colors cursor-pointer group active:scale-[0.998]"
                             >
                               <td className="py-3.5 pl-3">
                                 <div className="flex items-center gap-3">
@@ -1304,12 +1349,6 @@ export default function KanbanPage() {
                                   <div>
                                     <div className="font-bold text-stone-900 group-hover:text-violet-700 text-xs flex items-center gap-1.5">
                                       <span>{t.title}</span>
-                                      {t.isParallel && (
-                                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 inline-flex items-center gap-0.5">
-                                          <ZapIcon size={9} className="text-amber-700 fill-amber-700" />
-                                          <span>Parallel</span>
-                                        </span>
-                                      )}
                                     </div>
                                     <div className="text-[11px] text-stone-400 line-clamp-1 max-w-md">
                                       {t.description}
@@ -1368,13 +1407,15 @@ export default function KanbanPage() {
 
                               <td className="py-3.5 pr-3 text-right">
                                 <button
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     setSelectedTask(t)
                                   }}
-                                  className="text-stone-400 hover:text-stone-900 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer"
+                                  aria-label={`View details for ${t.title}`}
+                                  className="text-stone-400 hover:text-stone-900 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                                 >
-                                  <ArrowUpRightIcon size={14} />
+                                  <ArrowUpRightIcon size={14} aria-hidden="true" />
                                 </button>
                               </td>
                             </tr>
@@ -1409,11 +1450,7 @@ export default function KanbanPage() {
                   activeOrg={activeOrg}
                   members={members}
                   onSelectTask={setSelectedTask}
-                  onOpenNewTask={(colId = 'TODO') => {
-                    setTargetColId(typeof colId === 'string' ? colId : 'TODO')
-                    setTargetTrackId(null)
-                    setCreateModalOpen(true)
-                  }}
+                  onOpenNewTask={() => setCreateModalOpen(true)}
                   onBackToBoard={() => setViewMode('board')}
                 />
               )}
@@ -1426,8 +1463,6 @@ export default function KanbanPage() {
       {/* Create Task Modal */}
       <CreateTaskModal
         open={createModalOpen}
-        defaultColumnId={targetColId}
-        defaultTrackId={targetTrackId}
         onClose={() => setCreateModalOpen(false)}
         onAdd={() => {
           refreshTasks()

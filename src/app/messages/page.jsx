@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import {
   HashIcon, SearchIcon, PlusIcon, SmileIcon, AttachIcon,
   SendIcon, MoreHorizontalIcon, MicIcon, VideoIcon, PhoneIcon,
@@ -16,6 +17,7 @@ import {
 import { X, Menu } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { useOrg } from '@/context/OrgContext'
 import { useTasks } from '@/context/TaskContext'
 import { PASTELS, PRIORITY_TOKENS, STATUS_TOKENS } from '@/design-system/tokens'
 import { Badge, PriorityBadge, TagBadge, StatusBadge } from '@/components/ui'
@@ -610,7 +612,7 @@ function ContextDrawer({
   }
 
   return (
-    <aside className="w-full md:w-[350px] lg:w-[380px] border-l border-stone-200/80 bg-white flex flex-col shrink-0 z-20">
+    <aside className="fixed inset-0 z-50 flex min-h-[100dvh] w-full flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl md:relative md:inset-auto md:z-20 md:min-h-0 md:w-[350px] md:border-l md:border-stone-200/80 md:shadow-none lg:w-[380px]">
       {/* Top Drawer Navigation Tabs */}
       <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-stone-50/60">
         <div className="flex items-center gap-2">
@@ -787,6 +789,7 @@ function ContextDrawer({
    MAIN MESSAGING PAGE
 ============================================================================= */
 export default function MessagesPage() {
+  const { activeOrg } = useOrg() || {}
   const [spacesList, setSpacesList] = useState(initialSpacesChannels)
   const [dmsList, setDmsList] = useState(initialDMs)
   const [taskThreads, setTaskThreads] = useState(initialTaskThreads)
@@ -1081,12 +1084,14 @@ export default function MessagesPage() {
     setDrawerOpen(true)
   }
 
+  if (!activeOrg) return <WorkspaceSetupPage />
+
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen w-full bg-[#FAF8F5]">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
           <DynamicHeader
             onOpenNewTask={() => toast.success('Creating new channel')}
             onOpenSearch={() => {
@@ -1095,7 +1100,7 @@ export default function MessagesPage() {
           />
 
           {/* Main 3-Column Messaging Suite Container */}
-          <div className="bg-white rounded-3xl border border-stone-200/80 shadow-2xs overflow-hidden flex flex-col md:flex-row h-[calc(100vh-140px)] mb-6">
+          <div className="bg-white rounded-3xl border border-stone-200/80 shadow-2xs overflow-hidden flex flex-col md:flex-row h-[calc(100dvh-9rem)] min-h-[24rem] mb-6">
             
             {/* =================================================================
                 COLUMN 1: DIRECTORY & 3-TIER GROUP SEGREGATION RAIL (300px)
@@ -1386,11 +1391,11 @@ export default function MessagesPage() {
             <div className="flex-1 flex flex-col min-w-0 bg-white relative">
               
               {/* Conversation Top Header */}
-              <div className="px-5 py-3.5 border-b border-stone-100 flex items-center justify-between bg-white/90 backdrop-blur-md sticky top-0 z-10">
+              <div className="px-3 py-3 sm:px-5 sm:py-3.5 border-b border-stone-100 flex items-center justify-between bg-white/90 backdrop-blur-md sticky top-0 z-10">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     onClick={() => setMobileDirectoryOpen(true)}
-                    className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 md:hidden cursor-pointer"
+                    aria-label="Open conversations" className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 md:hidden cursor-pointer"
                   >
                     <Menu size={16} />
                   </button>
@@ -1507,7 +1512,7 @@ export default function MessagesPage() {
               />
 
               {/* Message Feed Scrollable Stream */}
-              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+              <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-5 space-y-4">
                 {currentMessages.map((m, idx) => {
                   if (m.isDivider) {
                     return (

@@ -42,7 +42,7 @@ function PendingScreen() {
             Welcome <em className="italic font-serif font-normal text-stone-800">back!</em>
           </h1>
           <p className="text-sm text-stone-500 font-medium">
-            Your organization request is pending leader approval.
+              Your workspace request is pending admin approval.
           </p>
         </div>
 
@@ -89,7 +89,7 @@ function PendingScreen() {
             className="group flex items-center justify-between bg-white rounded-2xl p-5 border border-stone-200/90 shadow-2xs hover:shadow-md hover:border-stone-400 transition-all cursor-pointer text-left"
           >
             <div>
-              <div className="text-sm font-bold text-stone-900 mb-0.5">Create Organization</div>
+              <div className="text-sm font-bold text-stone-900 mb-0.5">Create workspace</div>
               <div className="text-xs text-stone-500 font-medium">Start your own workspace</div>
             </div>
             <div className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200 shrink-0">
@@ -102,7 +102,7 @@ function PendingScreen() {
             className="group flex items-center justify-between bg-white rounded-2xl p-5 border border-stone-200/90 shadow-2xs hover:shadow-md hover:border-stone-400 transition-all cursor-pointer text-left"
           >
             <div>
-              <div className="text-sm font-bold text-stone-900 mb-0.5">Join Another Organization</div>
+              <div className="text-sm font-bold text-stone-900 mb-0.5">Join workspace</div>
               <div className="text-xs text-stone-500 font-medium">Use an invite code</div>
             </div>
             <div className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200 shrink-0">
@@ -120,8 +120,8 @@ function NewUserScreen() {
   const { openCreateModal, openJoinModal } = useOrg()
 
   return (
-    <div className="min-h-[80vh] flex flex-col items-center justify-center py-12 px-4 select-none">
-      <div className="max-w-2xl w-full text-center space-y-8">
+    <div className="min-h-[80vh] flex flex-col items-center justify-center py-12 px-4">
+      <div className="max-w-2xl w-full text-center space-y-7 sm:space-y-8">
 
         {/* Brand Badge */}
         <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-stone-200 shadow-2xs">
@@ -129,7 +129,7 @@ function NewUserScreen() {
             <ZapIcon size={12} strokeWidth={2.5} />
           </div>
           <span className="text-xs font-bold text-stone-800">
-            Meridian <em className="font-serif italic font-normal text-stone-600">Onboarding</em>
+            Meridian <em className="font-serif italic font-normal text-stone-600">Workspace setup</em>
           </span>
         </div>
 
@@ -139,60 +139,62 @@ function NewUserScreen() {
             Welcome to <em className="italic font-serif font-normal text-stone-900">Meridian</em>
           </h1>
           <p className="text-sm sm:text-base text-stone-600 font-medium max-w-md mx-auto leading-relaxed">
-            Create or join an organization to start collaborating with your team.
+            Create or join a workspace to start collaborating with your team.
           </p>
         </div>
 
         {/* Two Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 pt-2 sm:pt-4 text-left">
 
           {/* Create */}
-          <div
+          <button
+            type="button"
             onClick={openCreateModal}
-            className="group relative bg-white rounded-3xl p-7 border border-stone-200/90 shadow-2xs hover:shadow-xl hover:border-stone-400 transition-all duration-300 cursor-pointer flex flex-col justify-between"
+            className="group relative w-full bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/90 shadow-2xs hover:shadow-xl hover:border-stone-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 active:scale-[0.995] transition-all duration-300 cursor-pointer flex flex-col justify-between text-left"
           >
-            <div>
-              <div className="w-14 h-14 rounded-2xl bg-[#111318] text-lime-400 flex items-center justify-center mb-6 shadow-md group-hover:scale-105 transition-transform duration-200">
+            <span className="block">
+              <span className="flex w-14 h-14 rounded-2xl bg-[#111318] text-lime-400 items-center justify-center mb-5 sm:mb-6 shadow-md group-hover:scale-105 transition-transform duration-200">
                 <BuildingIcon size={26} strokeWidth={2} />
-              </div>
-              <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
-                Create <em className="italic font-serif font-normal text-stone-800">Organization</em>
-              </h2>
-              <p className="text-xs text-stone-500 font-medium leading-relaxed mb-6">
+              </span>
+              <span role="heading" aria-level={2} className="block text-xl sm:text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
+                Create <em className="italic font-serif font-normal text-stone-800">workspace</em>
+              </span>
+              <span className="block text-xs text-stone-500 font-medium leading-relaxed mb-5 sm:mb-6">
                 Create a workspace for your company or team.
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-4 border-t border-stone-100 text-xs font-bold text-stone-900">
+              </span>
+            </span>
+            <span className="flex items-center justify-between pt-4 border-t border-stone-100 text-xs font-bold text-stone-900">
               <span>Start from scratch</span>
-              <div className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200">
+              <span aria-hidden="true" className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200">
                 <ArrowRightIcon size={14} strokeWidth={2.5} />
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
 
           {/* Join */}
-          <div
+          <button
+            type="button"
             onClick={openJoinModal}
-            className="group relative bg-white rounded-3xl p-7 border border-stone-200/90 shadow-2xs hover:shadow-xl hover:border-stone-400 transition-all duration-300 cursor-pointer flex flex-col justify-between"
+            className="group relative w-full bg-white rounded-3xl p-5 sm:p-6 border border-stone-200/90 shadow-2xs hover:shadow-xl hover:border-stone-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 active:scale-[0.995] transition-all duration-300 cursor-pointer flex flex-col justify-between text-left"
           >
-            <div>
-              <div className="w-14 h-14 rounded-2xl bg-stone-100 text-stone-900 flex items-center justify-center mb-6 shadow-2xs group-hover:bg-[#111318] group-hover:text-lime-400 group-hover:scale-105 transition-all duration-200">
+            <span className="block">
+              <span className="flex w-14 h-14 rounded-2xl bg-stone-100 text-stone-900 items-center justify-center mb-5 sm:mb-6 shadow-2xs group-hover:bg-[#111318] group-hover:text-lime-400 group-hover:scale-105 transition-all duration-200">
                 <UserPlusIcon size={26} strokeWidth={2} />
-              </div>
-              <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
-                Join <em className="italic font-serif font-normal text-stone-800">Organization</em>
-              </h2>
-              <p className="text-xs text-stone-500 font-medium leading-relaxed mb-6">
-                Join an existing team using a 6-digit invite code.
-              </p>
-            </div>
-            <div className="flex items-center justify-between pt-4 border-t border-stone-100 text-xs font-bold text-stone-900">
-              <span>Enter 6-digit code</span>
-              <div className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200">
+              </span>
+              <span role="heading" aria-level={2} className="block text-xl sm:text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
+                Join <em className="italic font-serif font-normal text-stone-800">workspace</em>
+              </span>
+              <span className="block text-xs text-stone-500 font-medium leading-relaxed mb-5 sm:mb-6">
+                Join an existing workspace using a 6-digit invite code.
+              </span>
+            </span>
+            <span className="flex items-center justify-between pt-4 border-t border-stone-100 text-xs font-bold text-stone-900">
+              <span>Enter invite code</span>
+              <span aria-hidden="true" className="w-8 h-8 rounded-full bg-stone-100 group-hover:bg-[#111318] group-hover:text-lime-400 flex items-center justify-center transition-all duration-200">
                 <ArrowRightIcon size={14} strokeWidth={2.5} />
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
         </div>
       </div>
     </div>
@@ -205,7 +207,7 @@ export default function OrgOnboarding() {
   if (orgsLoading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-8">
-        <StripedLoader color="green" size="md" label="Loading workspace organizations..." className="max-w-md" />
+        <StripedLoader color="green" size="md" label="Loading workspaces..." className="max-w-md" />
       </div>
     )
   }

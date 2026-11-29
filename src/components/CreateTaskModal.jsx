@@ -2,20 +2,13 @@
 
 import React, { useState, useEffect } from 'react'
 import { PlusIcon } from './Icons'
-import { X, Zap } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useOrg } from '@/context/OrgContext'
+import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { addTask } from '@/Service/taskService'
 import { handleOrganizationUsers } from '@/Service/organization'
 import { toast } from 'react-hot-toast'
 import StripedLoader from './StripedLoader'
-import { PARALLEL_TRACKS } from '@/Lib/parallelTracks'
-
-const COLUMNS = [
-  { id: 'TODO', title: 'To do' },
-  { id: 'IN_PROGRESS', title: 'In progress' },
-  { id: 'REVIEW', title: 'Under review' },
-  { id: 'DONE', title: 'Done' },
-]
 
 const PRIORITIES = [
   { id: 'CRITICAL', label: 'Critical' },
@@ -61,17 +54,24 @@ export const getMemberFullName = (member) => {
   return name || member.email || 'Member'
 }
 
+const getDefaultDueDate = (providedDate) => {
+  if (providedDate) return providedDate
+  const d = new Date()
+  d.setDate(d.getDate() + 3)
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().split('T')[0]
+}
+
 export default function CreateTaskModal({
   open,
-  defaultColumnId = 'TODO',
   defaultDueDate,
-  defaultTrackId,
   onClose,
   onAdd,
   members: propMembers = [],
   organizationId: propOrgId
 }) {
   const { activeOrg, activeOrgId } = useOrg()
+  const { user } = useCurrentUser()
   const currentOrgId = propOrgId || activeOrgId || activeOrg?.id
 
   const [members, setMembers] = useState(propMembers)
@@ -80,50 +80,46 @@ export default function CreateTaskModal({
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState('MEDIUM')
-  const [columnId, setColumnId] = useState(defaultColumnId)
   const [assigneeId, setAssigneeId] = useState('')
-  const [selectedTrack, setSelectedTrack] = useState(defaultTrackId || PARALLEL_TRACKS[0].id)
-  const [isParallel, setIsParallel] = useState(true)
   
-  // Format today + 3 days as default due date YYYY-MM-DD
-  const getDefaultDueDate = () => {
-    if (defaultDueDate) return defaultDueDate
-    const d = new Date()
-    d.setDate(d.getDate() + 3)
-    return d.toISOString().split('T')[0]
-  }
-
-  const [due, setDue] = useState(defaultDueDate || getDefaultDueDate())
+  const [due, setDue] = useState(() => getDefaultDueDate(defaultDueDate))
   const [estimateValue, setEstimateValue] = useState(2)
   const [estimateUnit, setEstimateUnit] = useState('HOURS')
   const [titleErr, setTitleErr] = useState(false)
+  const [assigneeErr, setAssigneeErr] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // Sync default column and due date when opened
   useEffect(() => {
     if (open) {
-      const normalized = (defaultColumnId || 'TODO').toUpperCase()
-      const valid = COLUMNS.some(c => c.id === normalized) ? normalized : 'TODO'
-      setColumnId(valid)
       if (defaultDueDate) {
         setDue(defaultDueDate)
       } else {
-        setDue(getDefaultDueDate())
+        setDue(getDefaultDueDate(defaultDueDate))
       }
-      if (defaultTrackId) {
-        setSelectedTrack(defaultTrackId)
-      }
+      setTitle('')
+      setDescription('')
+      setPriority('MEDIUM')
+      setEstimateValue(2)
+      setEstimateUnit('HOURS')
       setTitleErr(false)
+      setAssigneeErr(false)
     }
-  }, [open, defaultColumnId, defaultDueDate, defaultTrackId])
+  }, [open, defaultDueDate])
+
+  useEffect(() => {
+    if (!open) return
+    const handleEscape = (event) => {
+      if (event.key === 'Escape' && !loading) onClose?.()
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [open, loading, onClose])
 
   // Sync members from props or fetch if missing
   useEffect(() => {
     if (propMembers && propMembers.length > 0) {
       setMembers(propMembers)
-      if (!assigneeId) {
-        setAssigneeId(propMembers[0].id)
-      }
     } else if (open && currentOrgId) {
       let isMounted = true
       setMembersLoading(true)
@@ -131,9 +127,6 @@ export default function CreateTaskModal({
         .then(res => {
           if (isMounted && res?.success && Array.isArray(res.members)) {
             setMembers(res.members)
-            if (res.members.length > 0) {
-              setAssigneeId(prev => prev || res.members[0].id)
-            }
           }
         })
         .catch(err => {
@@ -149,15 +142,23 @@ export default function CreateTaskModal({
     }
   }, [open, propMembers, currentOrgId])
 
-  // If members change and assigneeId is not in list, default to first member
+  // Prefer the signed-in person when they belong to this workspace. Otherwise
+  // require an explicit owner choice; never silently assign the first member.
   useEffect(() => {
-    if (members.length > 0) {
-      const exists = members.some(m => String(m.id) === String(assigneeId))
-      if (!exists) {
-        setAssigneeId(members[0].id)
-      }
+    if (!members.length) {
+      setAssigneeId('')
+      return
     }
-  }, [members, assigneeId])
+
+    const selectedMemberStillExists = members.some(m => String(m.id) === String(assigneeId))
+    if (selectedMemberStillExists) return
+
+    const currentUserId = user?.id ?? user?.user_id ?? user?.userId
+    const currentUserEmail = String(user?.email || '').toLowerCase()
+    const currentMember = members.find(m => currentUserId && String(m.id) === String(currentUserId))
+      || members.find(m => currentUserEmail && String(m.email || '').toLowerCase() === currentUserEmail)
+    setAssigneeId(currentMember?.id ?? '')
+  }, [members, assigneeId, user?.id, user?.user_id, user?.userId, user?.email])
 
   const handleAdd = async () => {
     if (!title.trim()) {
@@ -171,7 +172,7 @@ export default function CreateTaskModal({
     }
 
     if (!assigneeId) {
-      toast.error('Please select an assignee from the organization.')
+      setAssigneeErr(true)
       return
     }
 
@@ -188,20 +189,16 @@ export default function CreateTaskModal({
     setLoading(true)
 
     try {
-      const matchedTrack = PARALLEL_TRACKS.find(t => t.id === selectedTrack) || PARALLEL_TRACKS[0]
       const payload = {
         title: title.trim(),
-        description: description.trim() || 'Deliverable for workspace sprint milestone.',
-        status: columnId,
+        description: description.trim(),
+        status: 'TODO',
         priority: priority,
         due_date: due,
         estimate_time_value: Number(estimateValue),
         estimate_time_unit: estimateUnit,
         assign_to: Number(assigneeId),
         organization_id: Number(currentOrgId),
-        track: matchedTrack.shortName,
-        track_id: matchedTrack.id,
-        is_parallel: isParallel ? 1 : 0
       }
 
       const result = await addTask(payload)
@@ -217,10 +214,9 @@ export default function CreateTaskModal({
         setEstimateValue(2)
         setEstimateUnit('HOURS')
         setTitleErr(false)
-        setSelectedTrack(PARALLEL_TRACKS[0].id)
-        setIsParallel(true)
+        setAssigneeId('')
 
-        onAdd?.(result, columnId)
+        onAdd?.(result, 'TODO')
         onClose?.()
       } else {
         toast.error(result?.message || 'Failed to create task')
@@ -235,7 +231,7 @@ export default function CreateTaskModal({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[900] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[900] flex items-end justify-center p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:items-center sm:p-4">
       {/* Backdrop */}
       <div
         onClick={loading ? undefined : onClose}
@@ -243,7 +239,7 @@ export default function CreateTaskModal({
       />
 
       {/* Modal Card */}
-      <div className="relative w-full max-w-lg rounded-3xl bg-[#FAF8F5] p-6 shadow-2xl border border-stone-200 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="create-task-title" className="relative w-full max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#FAF8F5] p-4 sm:p-6 shadow-2xl border border-stone-200 animate-in zoom-in-95 duration-200 max-h-[calc(100dvh-0.5rem)] sm:max-h-[90vh] overflow-y-auto overscroll-contain">
         
         {/* Header */}
         <div className="flex items-center justify-between pb-4 mb-4 border-b border-stone-200/80">
@@ -252,34 +248,42 @@ export default function CreateTaskModal({
               <PlusIcon size={16} strokeWidth={2.5} />
             </div>
             <div>
-              <h3 className="text-[18px] font-extrabold tracking-tight text-stone-900 leading-none">
+              <h3 id="create-task-title" className="text-[18px] font-extrabold tracking-tight text-stone-900 leading-none">
                 New <span className="font-serif-italic font-normal text-violet-700">task</span>
               </h3>
-              <p className="text-xs text-stone-500 mt-1 font-medium">Add deliverables to your workspace kanban</p>
+              <p className="text-xs text-stone-500 mt-1 font-medium">Define the outcome, choose an owner, and start in To do.</p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
             disabled={loading}
-            className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition-colors disabled:opacity-50 cursor-pointer"
+            aria-label="Close new task form"
+            className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition-colors disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
         <div className="space-y-4">
           {/* Title */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Task Title *</label>
+            <label htmlFor="new-task-title" className="block text-xs font-bold text-stone-700 mb-1">Task title *</label>
             <input
+              id="new-task-title"
               type="text"
-              autoFocus
               placeholder="e.g. Implement OAuth2 Authentication"
               value={title}
               onChange={e => {
                 setTitle(e.target.value)
                 if (titleErr) setTitleErr(false)
+              }}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  handleAdd()
+                }
               }}
               className={`w-full px-3.5 py-2.5 text-xs font-medium rounded-2xl bg-white border outline-none font-sans transition-all ${
                 titleErr
@@ -292,18 +296,19 @@ export default function CreateTaskModal({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">Description</label>
+            <label htmlFor="new-task-description" className="block text-xs font-bold text-stone-700 mb-1">Outcome & acceptance notes</label>
             <textarea
+              id="new-task-description"
               rows={2}
-              placeholder="Describe requirements, deliverables, acceptance criteria..."
+              placeholder="What should be delivered? Add acceptance criteria, context, or useful links."
               value={description}
               onChange={e => setDescription(e.target.value)}
               className="w-full px-3.5 py-2 text-xs font-medium rounded-2xl bg-white border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-200 outline-none font-sans resize-none"
             />
           </div>
 
-          {/* Priority & Column */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Priority & starting stage */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1.5">Priority</label>
               <div className="flex flex-wrap gap-1.5">
@@ -312,7 +317,8 @@ export default function CreateTaskModal({
                     key={p.id}
                     type="button"
                     onClick={() => setPriority(p.id)}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-xl border transition-all cursor-pointer ${
+                    aria-pressed={priority === p.id}
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-xl border transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                       priority === p.id
                         ? PRIORITY_STYLES[p.id].active
                         : PRIORITY_STYLES[p.id].bg
@@ -324,22 +330,15 @@ export default function CreateTaskModal({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">Status Column</label>
-              <select
-                value={columnId}
-                onChange={e => setColumnId(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-semibold rounded-2xl bg-white border border-stone-200 focus:border-stone-400 outline-none cursor-pointer"
-              >
-                {COLUMNS.map(c => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
-                ))}
-              </select>
+            <div className="rounded-2xl border border-stone-200 bg-stone-50 px-3 py-2.5">
+              <span className="block text-[10px] font-bold uppercase tracking-wide text-stone-400">Starts in</span>
+              <span className="mt-0.5 block text-xs font-semibold text-stone-800">To do</span>
+              <span className="mt-0.5 block text-[10px] text-stone-500">Move it forward when work begins.</span>
             </div>
           </div>
 
           {/* Estimated Time (Value & Unit) */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-stone-700 mb-1.5">Estimated Time *</label>
               <input
@@ -367,9 +366,9 @@ export default function CreateTaskModal({
           </div>
 
           {/* Assignee & Due Date */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-stone-700 mb-1.5">Assignee *</label>
+              <label className="block text-xs font-bold text-stone-700 mb-1.5">Owner *</label>
               {membersLoading ? (
                 <div className="text-xs text-stone-400 py-2">Loading members...</div>
               ) : members.length === 0 ? (
@@ -388,8 +387,13 @@ export default function CreateTaskModal({
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => setAssigneeId(m.id)}
-                        className={`w-7 h-7 shrink-0 rounded-full text-[10px] font-bold flex items-center justify-center text-white transition-transform cursor-pointer ${
+                        onClick={() => {
+                          setAssigneeId(m.id)
+                          setAssigneeErr(false)
+                        }}
+                        aria-label={`Assign to ${name}`}
+                        aria-pressed={isSelected}
+                        className={`w-11 h-11 shrink-0 rounded-full text-[11px] font-bold flex items-center justify-center text-white transition-all cursor-pointer active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                           isSelected ? 'ring-2 ring-stone-900 ring-offset-2 scale-110 shadow-xs' : 'opacity-70 hover:opacity-100'
                         }`}
                         style={{ backgroundColor: color }}
@@ -403,9 +407,12 @@ export default function CreateTaskModal({
               )}
               {members.length > 0 && (
                 <div className="mt-1 text-[10.5px] font-medium text-stone-500 truncate">
-                  Selected: {getMemberFullName(members.find(m => String(m.id) === String(assigneeId)))}
+                  {assigneeId
+                    ? `Owner: ${getMemberFullName(members.find(m => String(m.id) === String(assigneeId)))}`
+                    : 'Choose who will own this task.'}
                 </div>
               )}
+              {assigneeErr && <span className="text-[10px] text-rose-600 font-semibold mt-1 block">Choose an owner before creating this task.</span>}
             </div>
 
             <div>
@@ -419,50 +426,6 @@ export default function CreateTaskModal({
             </div>
           </div>
 
-          {/* Parallel Sprint Track & Concurrency Selection */}
-          <div className="pt-2 border-t border-stone-200/60">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
-                <span>Parallel Sprint Track</span>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 border border-violet-200 inline-flex items-center gap-1">
-                  <Zap size={11} className="text-violet-600 fill-violet-600" />
-                  <span>Concurrency</span>
-                </span>
-              </label>
-              <label className="flex items-center gap-1.5 text-[11px] font-bold text-stone-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={isParallel}
-                  onChange={e => setIsParallel(e.target.checked)}
-                  className="rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
-                />
-                <span>Run in Parallel</span>
-              </label>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {PARALLEL_TRACKS.map(trk => {
-                const isSelected = selectedTrack === trk.id
-                return (
-                  <button
-                    key={trk.id}
-                    type="button"
-                    onClick={() => setSelectedTrack(trk.id)}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-2xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-white border-stone-900 shadow-xs ring-1 ring-stone-900'
-                        : 'bg-stone-50/70 border-stone-200/80 hover:bg-white text-stone-600'
-                    }`}
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: trk.color }} />
-                    <div className="truncate">
-                      <div className="text-[11px] font-bold text-stone-900 truncate">{trk.shortName}</div>
-                      <div className="text-[9px] font-mono text-stone-400">{trk.code}</div>
-                    </div>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
         </div>
 
         {loading && (
@@ -472,22 +435,23 @@ export default function CreateTaskModal({
         )}
 
         {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-2.5 mt-6 pt-4 border-t border-stone-200/80">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 mt-6 pt-4 border-t border-stone-200/80">
           <button
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="px-4 py-2 rounded-2xl text-xs font-bold text-stone-600 hover:bg-stone-200/60 transition-colors disabled:opacity-50"
+            className="px-4 py-3 sm:py-2 rounded-2xl text-xs font-bold text-stone-600 hover:bg-stone-200/60 transition-colors disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleAdd}
-            disabled={loading || members.length === 0}
-            className="px-5 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+            disabled={loading || members.length === 0 || membersLoading || !assigneeId}
+            aria-busy={loading}
+            className="px-5 py-3 sm:py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
           >
-            <PlusIcon size={14} strokeWidth={2.5} />
+            <PlusIcon size={14} strokeWidth={2.5} aria-hidden="true" />
             <span>{loading ? 'Creating...' : 'Create Task'}</span>
           </button>
         </div>

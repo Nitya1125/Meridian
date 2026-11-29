@@ -46,7 +46,7 @@ export default function ProfilePage() {
         <Sidebar />
 
         {/* Main Canvas */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           <DynamicHeader
             onOpenNewTask={() => router.push('/settings')}

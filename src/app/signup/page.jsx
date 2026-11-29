@@ -2,15 +2,15 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { sendOtp, verifyOtp, signup } from "@/Service/authService";
+import { sendOtp, verifyOtp, signup, googleLogin, githubLogin } from "@/Service/authService";
 import { ZapIcon, ShieldIcon, SparklesIcon, AlertTriangleIcon } from '@/components/Icons';
-import { Mail, X, Check } from 'lucide-react';
+import { Mail, X, Check, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'react-hot-toast';
 import StripedLoader from '@/components/StripedLoader';
 
 const GoogleIcon = () => (
-  <svg width={18} height={18} viewBox="0 0 24 24">
+  <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
     <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
@@ -19,25 +19,25 @@ const GoogleIcon = () => (
 );
 
 const GitHubIcon = () => (
-  <svg width={18} height={18} viewBox="0 0 24 24" fill="#111318">
+  <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24" fill="#111318">
     <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
   </svg>
 );
 
 const MailIcon = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
   </svg>
 );
 
 const LockIcon = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
   </svg>
 );
 
 const EyeIcon = ({ open }) => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
     {open ? (
       <>
         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
@@ -96,44 +96,51 @@ function PasswordStrength({ password }) {
   );
 }
 
-function Field({ label, type = 'text', value, onChange, placeholder, error, icon, autoFocus }) {
+function Field({ label, type = 'text', value, onChange, placeholder, error, icon, autoFocus, id }) {
   const [showPw, setShowPw] = useState(false);
   const isPw = type === 'password';
+  const generatedId = React.useId();
+  const inputId = id || generatedId;
+  const errorId = `${inputId}-error`;
 
   return (
     <div className="mb-3.5">
-      <label className="block text-xs font-bold text-stone-700 mb-1.5">{label}</label>
+      <label htmlFor={inputId} className="block text-xs font-bold text-stone-700 mb-1.5 cursor-pointer">{label}</label>
       <div className="relative">
         {icon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
+          <div aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
             {icon}
           </div>
         )}
         <input
+          id={inputId}
           autoFocus={autoFocus}
           type={isPw && showPw ? 'text' : type}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all ${
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all duration-150 ${
             isPw ? 'pr-10' : 'pr-3.5'
           } ${icon ? 'pl-10' : 'pl-3.5'} ${
             error
-              ? 'border-rose-400 ring-2 ring-rose-200'
-              : 'border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
+              ? 'border-rose-400 ring-2 ring-rose-200 focus:border-rose-500'
+              : 'border-stone-200/90 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10'
           }`}
         />
         {isPw && (
           <button
             type="button"
             onClick={() => setShowPw(p => !p)}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 bg-transparent border-none cursor-pointer"
+            aria-label={showPw ? 'Hide password' : 'Show password'}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 bg-transparent border-none cursor-pointer focus:outline-none"
           >
             <EyeIcon open={showPw} />
           </button>
         )}
       </div>
-      {error && <div className="text-[11px] text-rose-500 mt-1 font-semibold flex items-center gap-1"><AlertTriangleIcon size={12} /><span>{error}</span></div>}
+      {error && <div id={errorId} role="alert" className="text-[11px] text-rose-500 mt-1 font-semibold flex items-center gap-1"><AlertTriangleIcon size={12} /><span>{error}</span></div>}
     </div>
   );
 }
@@ -211,6 +218,7 @@ function LeftPanel() {
 function OtpModal({ email, onClose, onSuccess }) {
   const [vals, setVals] = useState(['', '', '', '', '', '']);
   const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
   const [otpErr, setOtpErr] = useState('');
   const [countdown, setCountdown] = useState(60);
   const refs = useRef([]);
@@ -220,6 +228,16 @@ function OtpModal({ email, onClose, onSuccess }) {
     const timer = setInterval(() => setCountdown(c => c - 1), 1000);
     return () => clearInterval(timer);
   }, [countdown]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !verifying) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, verifying]);
 
   const handleChange = (i, v) => {
     if (!/^\d*$/.test(v)) return;
@@ -270,22 +288,43 @@ function OtpModal({ email, onClose, onSuccess }) {
     }
   };
 
+  const handleResendOtp = async () => {
+    if (countdown > 0 || resending) return;
+    try {
+      setResending(true);
+      setOtpErr("");
+      await sendOtp({ email });
+      setCountdown(60);
+      toast.success('Verification code resent to your email');
+    } catch (err) {
+      setOtpErr(err.message || 'Failed to resend code');
+    } finally {
+      setResending(false);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-sm p-4 transition-all duration-200">
-      <div className="w-full max-w-[420px] bg-white rounded-3xl p-8 shadow-2xl border border-stone-200 relative animate-in fade-in zoom-in-95 duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="otp-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/40 backdrop-blur-sm p-4 transition-all duration-200"
+    >
+      <div className="w-full max-w-[420px] bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-stone-200 relative animate-in fade-in zoom-in-95 duration-200">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-6 right-6 text-stone-400 hover:text-stone-700 bg-transparent border-none cursor-pointer"
+          aria-label="Close verification modal"
+          className="absolute top-5 right-5 sm:top-6 sm:right-6 text-stone-400 hover:text-stone-700 bg-transparent border-none cursor-pointer p-1 rounded-lg hover:bg-stone-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
         >
-          <X size={16} />
+          <X size={18} />
         </button>
 
         <div className="text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-violet-50 text-violet-700 flex items-center justify-center mx-auto mb-4 shadow-2xs">
             <Mail size={22} className="text-violet-700" />
           </div>
-          <h3 className="text-2xl font-normal font-serif text-stone-950 tracking-tight mb-1.5">
+          <h3 id="otp-modal-title" className="text-2xl font-normal font-serif text-stone-950 tracking-tight mb-1.5">
             Verify your <em className="italic font-serif font-normal">work email</em>
           </h3>
           <p className="text-xs text-stone-500 m-0">
@@ -293,7 +332,7 @@ function OtpModal({ email, onClose, onSuccess }) {
           </p>
         </div>
 
-        <div className="flex gap-2 justify-center mb-4">
+        <div className="flex gap-1.5 sm:gap-2 justify-center mb-4">
           {vals.map((v, i) => (
             <input
               key={i}
@@ -303,31 +342,35 @@ function OtpModal({ email, onClose, onSuccess }) {
               onKeyDown={e => handleKeyDown(i, e)}
               onPaste={handlePaste}
               maxLength={1}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete={i === 0 ? "one-time-code" : "off"}
               autoFocus={i === 0}
-              className={`w-[46px] h-[54px] rounded-2xl text-center text-xl font-bold font-mono text-stone-900 outline-none transition-all ${
+              aria-label={`Digit ${i + 1} of 6`}
+              className={`w-10 h-12 sm:w-[46px] sm:h-[54px] rounded-2xl text-center text-lg sm:text-xl font-bold font-mono text-stone-900 outline-none transition-all ${
                 otpErr
-                  ? 'border-2 border-rose-400 bg-rose-50/20'
+                  ? 'border-2 border-rose-400 bg-rose-50/20 focus:border-rose-500'
                   : v
                   ? 'border-2 border-stone-900 bg-stone-50'
-                  : 'border border-stone-200 bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
+                  : 'border border-stone-200 bg-white focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10'
               }`}
             />
           ))}
         </div>
 
         {otpErr && (
-          <p className="text-center text-[11px] text-rose-500 font-semibold mb-4 flex items-center justify-center gap-1">
+          <p role="alert" className="text-center text-[11px] text-rose-500 font-semibold mb-4 flex items-center justify-center gap-1">
             <AlertTriangleIcon size={12} />
             <span>{otpErr}</span>
           </p>
         )}
 
-        <div className="mb-6">
+        <div className="mb-5">
           <button
             type="button"
             disabled={verifying}
             onClick={() => handleVerify(vals.join(''))}
-            className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+            className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 disabled:opacity-50"
           >
             {verifying ? 'Verifying...' : 'Verify OTP Code'}
           </button>
@@ -336,14 +379,15 @@ function OtpModal({ email, onClose, onSuccess }) {
         <div className="text-center text-xs text-stone-500">
           Didn&apos;t receive the code?{' '}
           {countdown > 0 ? (
-            <span className="text-stone-400 font-mono">Resend in {countdown}s</span>
+            <span className="text-stone-400 font-mono font-semibold">Resend in {countdown}s</span>
           ) : (
             <button
               type="button"
-              onClick={() => setCountdown(60)}
-              className="bg-transparent border-none text-stone-900 font-bold cursor-pointer hover:underline p-0 text-xs"
+              disabled={resending}
+              onClick={handleResendOtp}
+              className="bg-transparent border-none text-stone-900 font-bold cursor-pointer hover:underline p-0 text-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm disabled:opacity-50"
             >
-              Resend OTP
+              {resending ? 'Sending...' : 'Resend OTP'}
             </button>
           )}
         </div>
@@ -360,7 +404,7 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
 
   const handleDemoSignIn = () => {
-    toast.success('Signed in with Demo Account!');
+    toast.success('Preview loaded — changes stay in this browser.');
     demoLogin();
   };
   
@@ -457,6 +501,36 @@ export default function SignupPage() {
       <div className="w-full lg:w-[480px] shrink-0 flex items-center justify-center bg-white px-7 py-8 md:px-12 md:py-10 shadow-2xl border-l border-stone-200/80 min-h-screen">
         <div className="w-full max-w-[360px]">
 
+          {/* Step Progress Stepper */}
+          <div className="flex items-center gap-1.5 mb-6" aria-label={`Step ${step === 3 ? 3 : 1} of 3`}>
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step === 3 ? 'bg-emerald-500 text-white' : 'bg-[#111318] text-white'
+              }`}>
+                {step === 3 ? <Check size={12} strokeWidth={3} /> : '1'}
+              </span>
+              <span className="text-[11px] font-bold text-stone-800">Details</span>
+            </div>
+            <div className="w-4 h-px bg-stone-300" />
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step === 3 ? 'bg-emerald-500 text-white' : 'bg-stone-200 text-stone-600'
+              }`}>
+                {step === 3 ? <Check size={12} strokeWidth={3} /> : '2'}
+              </span>
+              <span className="text-[11px] font-medium text-stone-500">Verify</span>
+            </div>
+            <div className="w-4 h-px bg-stone-300" />
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step === 3 ? 'bg-[#111318] text-white' : 'bg-stone-200 text-stone-600'
+              }`}>
+                3
+              </span>
+              <span className="text-[11px] font-medium text-stone-500">Secure</span>
+            </div>
+          </div>
+
           <div className="mb-6">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-stone-900 text-white mb-3 shadow-xs">
               <span className="font-serif-italic text-xl leading-none">M</span>
@@ -474,20 +548,34 @@ export default function SignupPage() {
           </div>
 
           {step === 1 && (
-            <>
+            <div className="animate-in fade-in duration-200">
               <div className="grid grid-cols-2 gap-2 mb-4">
                 <button
                   type="button"
-                  onClick={() => router.push('/')}
-                  className="py-2.5 px-3 rounded-2xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                  onClick={async () => {
+                    try {
+                      await googleLogin();
+                    } catch (err) {
+                      toast.error(err.message || 'Google sign-up is currently unavailable');
+                    }
+                  }}
+                  aria-label="Sign up with Google"
+                  className="py-2.5 px-3 rounded-2xl border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
                 >
                   <GoogleIcon />
                   <span>Google</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => router.push('/')}
-                  className="py-2.5 px-3 rounded-2xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                  onClick={async () => {
+                    try {
+                      await githubLogin();
+                    } catch (err) {
+                      toast.error(err.message || 'GitHub sign-up is currently unavailable');
+                    }
+                  }}
+                  aria-label="Sign up with GitHub"
+                  className="py-2.5 px-3 rounded-2xl border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
                 >
                   <GitHubIcon />
                   <span>GitHub</span>
@@ -500,7 +588,7 @@ export default function SignupPage() {
                 <div className="flex-1 h-px bg-stone-200" />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field
                   label="First name"
                   value={firstName}
@@ -553,34 +641,45 @@ export default function SignupPage() {
                 type="button"
                 disabled={loading}
                 onClick={handleSendOtp}
-                className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer"
+                className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 {loading ? 'Sending OTP code...' : 'Continue with Email'}
-                {!loading && <span>→</span>}
+                {!loading && <span aria-hidden="true">→</span>}
               </button>
 
-              {/* Quick Demo Sign In for Instant Testing */}
+              {process.env.NODE_ENV !== 'production' && (
               <div className="mt-3 pt-3 border-t border-stone-100">
                 <button
                   type="button"
                   onClick={handleDemoSignIn}
-                  className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-violet-50 via-purple-50 to-amber-50 hover:from-violet-100 hover:to-amber-100 border border-violet-200/90 text-violet-950 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-98 group"
+                  className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-violet-50 via-purple-50 to-amber-50 hover:from-violet-100 hover:to-amber-100 border border-violet-200/90 text-violet-950 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 group"
                 >
                   <SparklesIcon size={14} className="text-violet-600 group-hover:rotate-12 transition-transform" />
-                  <span>One-Click Demo Sign In</span>
+                  <span>Open sample workspace</span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-200/70 text-violet-800 uppercase font-extrabold tracking-wide">
-                    Testing
+                    Local only
                   </span>
                 </button>
               </div>
-            </>
+              )}
+            </div>
           )}
 
           {step === 3 && (
-            <div>
-              <div className="mb-4 inline-flex items-center gap-1 bg-emerald-100 text-emerald-900 rounded-full px-3 py-1 text-xs font-bold font-mono">
-                <span>Email verified</span>
-                <Check size={12} className="text-emerald-700" />
+            <div className="animate-in fade-in duration-200">
+              <div className="flex items-center justify-between mb-4">
+                <div className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-900 rounded-full px-3 py-1 text-xs font-bold font-mono">
+                  <span>Email verified</span>
+                  <Check size={12} className="text-emerald-700" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="text-xs text-stone-500 hover:text-stone-900 font-semibold flex items-center gap-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm px-1 py-0.5"
+                >
+                  <ArrowLeft size={12} />
+                  <span>Change info</span>
+                </button>
               </div>
 
               <Field

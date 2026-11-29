@@ -39,9 +39,10 @@ export default function SprintWorkflowCanvas({
   const canvasRef = useRef(null)
 
   // Navigation / Structural Filter States
-  const [activeCategory, setActiveCategory] = useState('all') // 'all' | 'priority' | 'my-tasks' | 'in-flight' | 'completed'
+  const [activeCategory, setActiveCategory] = useState('all')
   const [activeLayer, setActiveLayer] = useState('all') // 'all' | 'TODO' | 'IN_PROGRESS' | 'READY' | 'DONE' | 'SUMMARY'
   const [zoomLevel, setZoomLevel] = useState(1)
+  const [expandedStage, setExpandedStage] = useState(null)
 
   // Group real tasks by normalized canonical status
   const tasksByStage = useMemo(() => {
@@ -61,16 +62,13 @@ export default function SprintWorkflowCanvas({
   // Filter tasks based on active category
   const filteredTasksByStage = useMemo(() => {
     const filterFn = (task) => {
-      if (activeCategory === 'parallel') {
-        return Boolean(task.isParallel || task.is_parallel)
-      }
       if (activeCategory === 'priority') {
         const p = (task.priority || '').toUpperCase()
         return p === 'CRITICAL' || p === 'HIGH'
       }
       if (activeCategory === 'my-tasks') {
         const uid = user?.id
-        if (!uid) return true
+        if (!uid) return false
         return String(task.assigned_to) === String(uid) || task.assignees?.some(a => String(a.id) === String(uid))
       }
       if (activeCategory === 'in-flight') {
@@ -109,10 +107,13 @@ export default function SprintWorkflowCanvas({
 
     // Calculate total estimated workload (e.g., in days or hours)
     let totalEstimatedDays = 0
+    let hasEstimate = false
     allTasks.forEach(t => {
       const val = Number(t.estimated_time_value) || 0
+      if (val <= 0) return
+      hasEstimate = true
       const unit = (t.estimated_time_unit || 'DAYS').toUpperCase()
-      if (unit === 'HOURS') totalEstimatedDays += Math.round(val / 8)
+      if (unit === 'HOURS') totalEstimatedDays += val / 8
       else if (unit === 'WEEKS') totalEstimatedDays += val * 5
       else totalEstimatedDays += val
     })
@@ -125,8 +126,7 @@ export default function SprintWorkflowCanvas({
       todoCount,
       completionRate,
       criticalOrHigh,
-      totalEstimatedDays: totalEstimatedDays || (total * 2),
-      activeAssigneesCount: new Set(allTasks.map(t => t.assigned_to).filter(Boolean)).size,
+      totalEstimatedDays: hasEstimate ? Number(totalEstimatedDays.toFixed(1)) : null,
     }
   }, [allTasks, tasksByStage])
 
@@ -148,9 +148,10 @@ export default function SprintWorkflowCanvas({
     const assignee = task.assignees?.[0]
 
     return (
-      <div
+      <button
+        type="button"
         onClick={() => handleTaskClick(task)}
-        className={`w-full bento-card p-4 sm:p-5 bg-white rounded-3xl border shadow-xs relative overflow-hidden transition-all cursor-pointer group hover:shadow-md ${
+        className={`w-full text-left bento-card p-4 sm:p-5 bg-white rounded-3xl border shadow-xs relative overflow-hidden transition-all cursor-pointer group hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 ${
           isFocused
             ? 'ring-2 ring-lime-400/90 shadow-[0_14px_36px_-10px_rgba(132,204,22,0.35)] border-lime-400'
             : 'border-stone-200/90 hover:border-stone-400'
@@ -164,13 +165,7 @@ export default function SprintWorkflowCanvas({
             </span>
             {task.track && (
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${task.track.bg || 'bg-stone-100'} ${task.track.text || 'text-stone-700'} ${task.track.border || 'border-stone-200'} font-mono`}>
-                {task.track.code}
-              </span>
-            )}
-            {(task.isParallel || task.is_parallel) && (
-              <span className="text-[9.5px] font-bold px-1.5 py-0.2 rounded-full bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1">
-                <ZapIcon size={10} className="text-amber-600 fill-amber-600" />
-                <span>Parallel</span>
+                Suggested · {task.track.shortName || task.track.code}
               </span>
             )}
             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono border ${pTheme.bg} ${pTheme.text} ${pTheme.border}`}>
@@ -226,7 +221,7 @@ export default function SprintWorkflowCanvas({
             )}
           </div>
         </div>
-      </div>
+      </button>
     )
   }
 
@@ -245,40 +240,41 @@ export default function SprintWorkflowCanvas({
           No tasks in {stageTitle}
         </h5>
         <p className="text-[11px] text-stone-400 mt-0.5 mb-3 font-medium">
-          Create a task or drag an existing card here
+          {stageColId === 'TODO'
+            ? 'Start with a clear brief and an owner.'
+            : `Tasks move here when they are ready for ${stageTitle.toLowerCase()}.`}
         </p>
-        <button
+        {stageColId === 'TODO' && <button
           type="button"
-          onClick={() => onOpenNewTask?.(stageColId)}
+          onClick={() => onOpenNewTask?.('TODO')}
           className="flex items-center gap-1 px-3 py-1 rounded-full bg-stone-900 text-white text-[11px] font-bold hover:bg-stone-800 transition-all cursor-pointer active:scale-95 shadow-xs"
         >
           <PlusIcon size={12} />
           <span>Add to {stageTitle}</span>
-        </button>
+        </button>}
       </div>
     )
   }
 
-  // Helper renderer for upper/lower module pill
-  const renderTaskPill = (task, defaultTag = 'Task') => {
-    if (!task) return null
-    const priority = (task.priority || 'MEDIUM').toUpperCase()
-    const pTheme = PRIORITY_THEME[priority] || PRIORITY_THEME.MEDIUM
+  const renderOverflowTasks = (tasks, stageId, isFocused) => {
+    if (tasks.length <= 2) return null
+    const isExpanded = expandedStage === stageId
 
     return (
-      <div
-        onClick={() => handleTaskClick(task)}
-        className="w-full flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-200/90 hover:bg-white text-stone-800 border border-stone-300/80 hover:border-stone-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
-      >
-        <div className="w-5 h-5 rounded-full bg-white group-hover:bg-stone-900 group-hover:text-white flex items-center justify-center text-stone-700 transition-colors">
-          <Box size={11} />
-        </div>
-        <span className="text-[11.5px] font-bold font-urbanist truncate max-w-[160px]">
-          {task.title}
-        </span>
-        <span className={`text-[9px] font-mono font-bold ml-auto px-1.5 py-0.2 rounded-md ${pTheme.bg} ${pTheme.text}`}>
-          {priority}
-        </span>
+      <div className="w-full flex flex-col gap-2 mt-3">
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          onClick={() => setExpandedStage(isExpanded ? null : stageId)}
+          className="self-center px-3 py-1 rounded-full text-[11px] font-bold text-stone-600 bg-white border border-stone-200 hover:text-stone-900 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
+        >
+          {isExpanded ? 'Show fewer tasks' : `Show ${tasks.length - 2} more ${tasks.length - 2 === 1 ? 'task' : 'tasks'}`}
+        </button>
+        {isExpanded && tasks.slice(2).map(task => (
+          <div key={task.id || task.task_id}>
+            {renderTaskCard(task, stageId, isFocused)}
+          </div>
+        ))}
       </div>
     )
   }
@@ -314,14 +310,14 @@ export default function SprintWorkflowCanvas({
 
             <div className="flex items-center gap-2.5 px-5 py-2 rounded-full bg-white/90 backdrop-blur-md border border-stone-200/80 shadow-xs">
               <span className="text-[15px] font-extrabold text-stone-900 tracking-tight font-urbanist">
-                Sprint Workflow
+                Task workflow
               </span>
               <span className="text-stone-300">·</span>
               <span className="text-[17px] font-serif italic text-stone-600 font-normal">
                 {activeOrg?.name || 'Project Pipeline'}
               </span>
               <span className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-lime-100 text-lime-800 border border-lime-200">
-                {allTasks.length} Live Tasks
+                {allTasks.length} Tasks
               </span>
             </div>
           </div>
@@ -330,11 +326,10 @@ export default function SprintWorkflowCanvas({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
             {[
               { id: 'all', label: `All Tasks (${allTasks.length})`, icon: <Layers size={13} /> },
-              { id: 'parallel', label: `Parallel Streams (${allTasks.filter(t => t.isParallel || t.is_parallel).length})`, icon: <ZapIcon size={12} className="text-amber-500 fill-amber-500" /> },
               { id: 'priority', label: `Priority (${telemetry.criticalOrHigh})`, icon: <AlertTriangleIcon size={13} /> },
               { id: 'my-tasks', label: 'My Tasks', icon: <User size={13} /> },
               { id: 'in-flight', label: `In Flight (${telemetry.inProgressCount + telemetry.readyCount})`, icon: <Cpu size={13} /> },
-              { id: 'completed', label: `Shipped (${telemetry.doneCount})`, icon: <CheckCircle2 size={13} /> },
+              { id: 'completed', label: `Done (${telemetry.doneCount})`, icon: <CheckCircle2 size={13} /> },
             ].map((cat) => {
               const isActive = activeCategory === cat.id
               return (
@@ -343,9 +338,6 @@ export default function SprintWorkflowCanvas({
                   type="button"
                   onClick={() => {
                     setActiveCategory(cat.id)
-                    if (cat.id !== 'all') {
-                      toast(`Filtered workflow: ${cat.label}`)
-                    }
                   }}
                   className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
                     isActive
@@ -379,11 +371,8 @@ export default function SprintWorkflowCanvas({
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-stone-400">
-                  Lead Contributor
-                </span>
-                <span className="inline-flex px-2 py-0.2 rounded-full text-[10px] font-bold bg-lime-100 text-lime-800 font-mono">
-                  Synced
+                  <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-stone-400">
+                  Workspace member
                 </span>
               </div>
               <h3 className="text-sm sm:text-base font-bold text-stone-900 truncate font-urbanist">
@@ -410,14 +399,14 @@ export default function SprintWorkflowCanvas({
                 <span className="text-xs text-stone-500 font-medium">tasks</span>
               </div>
               <span className="text-[11px] text-violet-700 font-bold mt-0.5">
-                ● {telemetry.doneCount} Shipped
+                ● {telemetry.doneCount} Done
               </span>
             </div>
 
             {/* 2. Completion Progress */}
             <div className="flex flex-col">
               <span className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider text-stone-400">
-                Sprint Progress
+                Completion
               </span>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="tnum text-xl sm:text-2xl font-extrabold text-stone-900 tracking-tight font-urbanist">
@@ -480,15 +469,15 @@ export default function SprintWorkflowCanvas({
                 <span className="text-xs text-stone-500 font-medium">high priority</span>
               </div>
               <span className="text-[11px] text-stone-400 font-mono">
-                {telemetry.totalEstimatedDays}d total effort
+                {telemetry.totalEstimatedDays === null ? 'No estimates yet' : `${telemetry.totalEstimatedDays}d estimated`}
               </span>
             </div>
           </div>
         </div>
 
         {/* Sub-Filter Rail (Architectural Layers & Stage Focus) */}
-        <div className="pt-4 pb-2 flex items-center justify-between gap-3 overflow-x-auto scrollbar-none">
-          <div className="flex items-center gap-2">
+        <div className="pt-4 pb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2 overflow-x-auto scrollbar-none">
             <button
               type="button"
               className="w-8 h-8 rounded-full bg-white border border-stone-200/80 shadow-2xs flex items-center justify-center text-stone-500 hover:text-stone-900 cursor-pointer shrink-0"
@@ -502,8 +491,8 @@ export default function SprintWorkflowCanvas({
               { id: 'TODO', label: `01. Backlog (${filteredTasksByStage.TODO.length})` },
               { id: 'IN_PROGRESS', label: `02. Active Build (${filteredTasksByStage.IN_PROGRESS.length})` },
               { id: 'READY', label: `03. Review & QA (${filteredTasksByStage.READY.length})` },
-              { id: 'DONE', label: `04. Shipped (${filteredTasksByStage.DONE.length})` },
-              { id: 'SUMMARY', label: '05. Velocity & Release' },
+              { id: 'DONE', label: `04. Done (${filteredTasksByStage.DONE.length})` },
+              { id: 'SUMMARY', label: '05. Progress summary' },
             ].map((p) => {
               const active = activeLayer === p.id
               return (
@@ -512,9 +501,6 @@ export default function SprintWorkflowCanvas({
                   type="button"
                   onClick={() => {
                     setActiveLayer(p.id)
-                    if (p.id !== 'all') {
-                      toast(`Stage focus: ${p.label}`)
-                    }
                   }}
                   className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap active:scale-95 flex items-center gap-1.5 ${
                     active
@@ -532,10 +518,11 @@ export default function SprintWorkflowCanvas({
           </div>
 
           {/* Canvas View Controls (Zoom / Reset) */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden 2xl:flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setZoomLevel(prev => Math.min(prev + 0.1, 1.2))}
+              aria-label="Zoom in"
               className="px-2.5 py-1 rounded-xl bg-white border border-stone-200 text-xs font-bold text-stone-600 hover:text-stone-900 shadow-2xs cursor-pointer"
             >
               +
@@ -543,6 +530,7 @@ export default function SprintWorkflowCanvas({
             <button
               type="button"
               onClick={() => setZoomLevel(prev => Math.max(prev - 0.1, 0.85))}
+              aria-label="Zoom out"
               className="px-2.5 py-1 rounded-xl bg-white border border-stone-200 text-xs font-bold text-stone-600 hover:text-stone-900 shadow-2xs cursor-pointer"
             >
               -
@@ -550,6 +538,7 @@ export default function SprintWorkflowCanvas({
             <button
               type="button"
               onClick={() => setZoomLevel(1)}
+              aria-label="Reset zoom"
               className="px-2.5 py-1 rounded-xl bg-white border border-stone-200 text-[11px] font-bold text-stone-600 hover:text-stone-900 shadow-2xs cursor-pointer flex items-center gap-1"
             >
               <RotateCcw size={11} />
@@ -558,13 +547,68 @@ export default function SprintWorkflowCanvas({
           </div>
         </div>
 
+        {/* Compact stage list for phones and tablets */}
+        <div className="2xl:hidden mt-4 space-y-3">
+          {activeLayer === 'SUMMARY' ? (
+            <section className="rounded-3xl border border-stone-200 bg-white p-4 sm:p-5 shadow-xs">
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">Workspace completion</p>
+                  <p className="mt-1 text-3xl font-extrabold tracking-tight text-stone-900">{telemetry.completionRate}%</p>
+                </div>
+                <p className="text-right text-xs font-semibold text-stone-500">{telemetry.doneCount} of {telemetry.total} tasks done</p>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-stone-100">
+                <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300" style={{ width: `${telemetry.completionRate}%` }} />
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                {[
+                  { label: 'To do', value: telemetry.todoCount },
+                  { label: 'In progress', value: telemetry.inProgressCount },
+                  { label: 'In review', value: telemetry.readyCount },
+                ].map(metric => (
+                  <div key={metric.label} className="rounded-2xl bg-stone-50 px-2 py-2.5">
+                    <p className="text-lg font-bold text-stone-900">{metric.value}</p>
+                    <p className="text-[10px] font-medium text-stone-500">{metric.label}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            [
+              { id: 'TODO', label: '01 · To do', tasks: filteredTasksByStage.TODO },
+              { id: 'IN_PROGRESS', label: '02 · In progress', tasks: filteredTasksByStage.IN_PROGRESS },
+              { id: 'READY', label: '03 · Under review', tasks: filteredTasksByStage.READY },
+              { id: 'DONE', label: '04 · Done', tasks: filteredTasksByStage.DONE },
+            ]
+              .filter(stage => activeLayer === 'all' || activeLayer === stage.id)
+              .map(stage => (
+                <section key={stage.id} className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xs">
+                  <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-4 py-3">
+                    <h3 className="text-sm font-bold text-stone-900">{stage.label}</h3>
+                    <span className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] font-mono font-bold text-stone-600">{stage.tasks.length}</span>
+                  </div>
+                  <div className="space-y-3 p-3 sm:p-4">
+                    {stage.tasks.length > 0
+                      ? stage.tasks.map(task => (
+                          <div key={task.id || task.task_id}>
+                            {renderTaskCard(task, stage.id, activeLayer === stage.id)}
+                          </div>
+                        ))
+                      : renderEmptyStageCard(stage.label.replace(/^\d+ · /, ''), stage.id, activeLayer === stage.id)}
+                  </div>
+                </section>
+              ))
+          )}
+        </div>
+
         {/* ──────────────────────────────────────────────────────────── */}
         {/* THE MAIN INTERACTIVE WORKFLOW PIPELINE CANVAS                */}
         {/* ──────────────────────────────────────────────────────────── */}
         <div
           ref={canvasRef}
           style={{ transform: `scale(${zoomLevel})`, transformOrigin: 'top left' }}
-          className="relative mt-6 w-full overflow-x-auto transition-transform duration-200 py-4 scrollbar-thin"
+          className="hidden 2xl:block relative mt-6 w-full overflow-x-auto transition-transform duration-200 py-4 scrollbar-thin"
         >
           {/* Internal min-width canvas container */}
           <div className="relative min-w-[1640px] pb-6 px-4">
@@ -593,8 +637,7 @@ export default function SprintWorkflowCanvas({
                 }`}
               >
                 <div
-                  onClick={() => toast(`Active Organization: ${activeOrg?.name || 'Workspace'}`)}
-                  className="w-12 h-56 rounded-2xl bg-stone-900/90 backdrop-blur-md border border-stone-700/60 p-1.5 shadow-md flex flex-col items-center justify-between cursor-pointer hover:w-14 transition-all group overflow-hidden"
+                  className="w-12 h-56 rounded-2xl bg-stone-900/90 backdrop-blur-md border border-stone-700/60 p-1.5 shadow-md flex flex-col items-center justify-between overflow-hidden"
                 >
                   <div className="w-full h-20 rounded-xl bg-gradient-to-b from-stone-800 to-stone-950 flex flex-col items-center justify-center p-1 text-[9px] font-mono text-stone-400">
                     <Workflow size={15} className="text-violet-400 mb-1" />
@@ -632,7 +675,6 @@ export default function SprintWorkflowCanvas({
                       {task1 ? (
                         <>
                           {renderTaskCard(task1, 'TODO', isFocused)}
-                          {renderTaskPill(task1, 'Spec')}
                         </>
                       ) : (
                         renderEmptyStageCard('Backlog', 'TODO', isFocused)
@@ -696,7 +738,6 @@ export default function SprintWorkflowCanvas({
                     <div className="w-full flex flex-col items-center gap-3">
                       {task2 ? (
                         <>
-                          {renderTaskPill(task2, 'Task')}
                           {renderTaskCard(task2, 'TODO', isFocused)}
                         </>
                       ) : (
@@ -710,7 +751,7 @@ export default function SprintWorkflowCanvas({
                             </span>
                           </div>
                           <p className="text-[11px] text-stone-500 font-medium mb-3">
-                            {tasks.length > 0 ? 'Review specifications and move tasks to active build.' : 'Keep your pipeline stocked with clear user requirements.'}
+                            {tasks.length > 0 ? 'Review task briefs before starting work.' : 'Start with a clear brief and an owner.'}
                           </p>
                           <button
                             type="button"
@@ -723,6 +764,7 @@ export default function SprintWorkflowCanvas({
                         </div>
                       )}
                     </div>
+                    {renderOverflowTasks(tasks, 'TODO', isFocused)}
                   </div>
                 )
               })()}
@@ -752,7 +794,6 @@ export default function SprintWorkflowCanvas({
                       {task1 ? (
                         <>
                           {renderTaskCard(task1, 'IN_PROGRESS', isFocused)}
-                          {renderTaskPill(task1, 'Build')}
                         </>
                       ) : (
                         renderEmptyStageCard('Active Build', 'IN_PROGRESS', isFocused)
@@ -816,7 +857,6 @@ export default function SprintWorkflowCanvas({
                     <div className="w-full flex flex-col items-center gap-3">
                       {task2 ? (
                         <>
-                          {renderTaskPill(task2, 'Feature')}
                           {renderTaskCard(task2, 'IN_PROGRESS', isFocused)}
                         </>
                       ) : (
@@ -830,19 +870,12 @@ export default function SprintWorkflowCanvas({
                             </span>
                           </div>
                           <p className="text-[11px] text-stone-500 font-medium mb-3">
-                            Features actively being engineered across contributors.
+                            Assigned tasks appear here when work starts.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => onOpenNewTask?.('IN_PROGRESS')}
-                            className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            <PlusIcon size={12} />
-                            <span>Start Task in Build</span>
-                          </button>
                         </div>
                       )}
                     </div>
+                    {renderOverflowTasks(tasks, 'IN_PROGRESS', isFocused)}
                   </div>
                 )
               })()}
@@ -872,7 +905,6 @@ export default function SprintWorkflowCanvas({
                       {task1 ? (
                         <>
                           {renderTaskCard(task1, 'READY', isFocused)}
-                          {renderTaskPill(task1, 'Review')}
                         </>
                       ) : (
                         renderEmptyStageCard('Review & QA', 'READY', isFocused)
@@ -936,7 +968,6 @@ export default function SprintWorkflowCanvas({
                     <div className="w-full flex flex-col items-center gap-3">
                       {task2 ? (
                         <>
-                          {renderTaskPill(task2, 'Audit')}
                           {renderTaskCard(task2, 'READY', isFocused)}
                         </>
                       ) : (
@@ -950,19 +981,12 @@ export default function SprintWorkflowCanvas({
                             </span>
                           </div>
                           <p className="text-[11px] text-stone-500 font-medium mb-3">
-                            Verification, acceptance criteria testing, and code approvals.
+                            Work moves here when the owner requests review.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => onOpenNewTask?.('READY')}
-                            className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            <PlusIcon size={12} />
-                            <span>Add Review Task</span>
-                          </button>
                         </div>
                       )}
                     </div>
+                    {renderOverflowTasks(tasks, 'READY', isFocused)}
                   </div>
                 )
               })()}
@@ -992,10 +1016,9 @@ export default function SprintWorkflowCanvas({
                       {task1 ? (
                         <>
                           {renderTaskCard(task1, 'DONE', isFocused)}
-                          {renderTaskPill(task1, 'Shipped')}
                         </>
                       ) : (
-                        renderEmptyStageCard('Shipped & Done', 'DONE', isFocused)
+                        renderEmptyStageCard('Done', 'DONE', isFocused)
                       )}
                     </div>
 
@@ -1025,7 +1048,7 @@ export default function SprintWorkflowCanvas({
                               ? 'w-10 h-10 bg-stone-200 text-stone-400 border-2 border-stone-300/60 opacity-30 scale-95'
                               : 'w-10 h-10 bg-emerald-600 text-white border-2 border-white shadow-md hover:scale-110'
                           }`}
-                          title="Focus 04. Shipped & Done"
+                          title="Focus 04. Done"
                         >
                           <CheckCircle2 size={16} />
                         </button>
@@ -1035,7 +1058,7 @@ export default function SprintWorkflowCanvas({
                       </div>
 
                       <span className="mt-1.5 whitespace-nowrap text-xs font-extrabold text-stone-900 font-urbanist">
-                        04. Shipped <span className="font-mono text-[10px] text-stone-400">& Done</span>
+                        04. Done
                       </span>
                     </div>
 
@@ -1056,7 +1079,6 @@ export default function SprintWorkflowCanvas({
                     <div className="w-full flex flex-col items-center gap-3">
                       {task2 ? (
                         <>
-                          {renderTaskPill(task2, 'Done')}
                           {renderTaskCard(task2, 'DONE', isFocused)}
                         </>
                       ) : (
@@ -1067,23 +1089,16 @@ export default function SprintWorkflowCanvas({
                             </span>
                             <span className="text-[10px] font-mono text-emerald-700 font-bold inline-flex items-center gap-1">
                               <CheckCircle2 size={11} className="text-emerald-600" />
-                              <span>{tasks.length} Shipped</span>
+                              <span>{tasks.length} Done</span>
                             </span>
                           </div>
                           <p className="text-[11px] text-stone-500 font-medium mb-3">
-                            Tasks that have satisfied all acceptance checks and deployed.
+                            Approved work appears here after it is marked done.
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => onOpenNewTask?.('DONE')}
-                            className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-[11px] font-bold transition-colors cursor-pointer"
-                          >
-                            <PlusIcon size={12} />
-                            <span>Add Completed Record</span>
-                          </button>
                         </div>
                       )}
                     </div>
+                    {renderOverflowTasks(tasks, 'DONE', isFocused)}
                   </div>
                 )
               })()}
@@ -1116,7 +1131,7 @@ export default function SprintWorkflowCanvas({
                       >
                         <div className="flex items-center justify-between mb-1">
                           <h4 className="text-sm font-bold text-stone-900 font-urbanist">
-                            Delivery Health & SLA
+                            Delivery progress
                           </h4>
                           <div className="w-6 h-6 rounded-full bg-stone-100 flex items-center justify-center text-stone-500">
                             <Activity size={13} />
@@ -1124,7 +1139,7 @@ export default function SprintWorkflowCanvas({
                         </div>
 
                         <span className="text-[10.5px] font-mono font-semibold text-stone-400">
-                          Overall Sprint Velocity
+                          Workspace completion
                         </span>
 
                         {/* Progress Wave Indicator */}
@@ -1133,7 +1148,7 @@ export default function SprintWorkflowCanvas({
                             {telemetry.completionRate}%
                           </div>
                           <div className="text-[10.5px] text-lime-400 font-mono font-bold mt-0.5">
-                            {telemetry.doneCount} of {telemetry.total} tasks released
+                            {telemetry.doneCount} of {telemetry.total} tasks completed
                           </div>
                           <div className="w-3/4 bg-stone-800 h-1.5 rounded-full overflow-hidden mt-2">
                             <div
@@ -1145,27 +1160,21 @@ export default function SprintWorkflowCanvas({
 
                         <div className="flex items-center justify-between text-xs pt-0.5">
                           <span className="text-stone-500 font-medium text-[11px]">
-                            Status: <strong className="text-stone-800">{telemetry.completionRate === 100 ? 'All Completed' : 'In Flight'}</strong>
+                            Status: <strong className="text-stone-800">{telemetry.total === 0 ? 'No tasks yet' : telemetry.completionRate === 100 ? 'Complete' : 'In progress'}</strong>
                           </span>
                           <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full font-mono">
-                            {telemetry.criticalOrHigh === 0 ? 'Zero Blockers' : `${telemetry.criticalOrHigh} High Priority`}
+                            {telemetry.criticalOrHigh === 0 ? 'No urgent tasks' : `${telemetry.criticalOrHigh} urgent`}
                           </span>
                         </div>
                       </div>
 
                       {/* Summary Module Pill */}
-                      <div
-                        onClick={() => toast(`Total active team contributors: ${telemetry.activeAssigneesCount}`)}
-                        className="w-full flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-200/90 hover:bg-white text-stone-800 border border-stone-300/80 hover:border-stone-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
-                      >
+                      <div className="w-full flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-stone-200/90 text-stone-800 border border-stone-300/80 shadow-2xs">
                         <div className="w-5 h-5 rounded-full bg-white flex items-center justify-center text-stone-700">
                           <Globe size={11} />
                         </div>
                         <span className="text-[11.5px] font-bold font-urbanist truncate">
                           {activeOrg?.name || 'Workspace Release'}
-                        </span>
-                        <span className="text-[9.5px] font-mono font-bold text-stone-500 ml-auto bg-stone-100 px-1.5 py-0.2 rounded-md">
-                          v1.0
                         </span>
                       </div>
                     </div>
@@ -1196,7 +1205,7 @@ export default function SprintWorkflowCanvas({
                               ? 'w-10 h-10 bg-stone-200 text-stone-400 border-2 border-stone-300/60 opacity-30 scale-95'
                               : 'w-10 h-10 bg-[#E5F722] text-stone-900 border-2 border-white shadow-md hover:scale-110'
                           }`}
-                          title="Focus 05. Velocity & Delivery"
+                          title="Focus 05. Progress summary"
                         >
                           <ZapIcon size={16} />
                         </button>
@@ -1204,7 +1213,7 @@ export default function SprintWorkflowCanvas({
                       </div>
 
                       <span className="mt-1.5 whitespace-nowrap text-xs font-extrabold text-stone-900 font-urbanist">
-                        05. Velocity <span className="font-mono text-[10px] text-stone-400">& Delivery</span>
+                        05. Progress summary
                       </span>
                     </div>
 
@@ -1263,7 +1272,7 @@ export default function SprintWorkflowCanvas({
                           <div className="text-right">
                             <span className="text-[10px] font-mono text-stone-400 font-bold uppercase">Estimated Effort</span>
                             <div className="text-sm font-extrabold text-stone-900 font-urbanist mt-0.5">
-                              ~{telemetry.totalEstimatedDays} Days
+                              {telemetry.totalEstimatedDays === null ? 'No estimates yet' : `~${telemetry.totalEstimatedDays} days`}
                             </div>
                           </div>
                         </div>
@@ -1273,7 +1282,7 @@ export default function SprintWorkflowCanvas({
                             {telemetry.inProgressCount} Active
                           </span>
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
-                            {telemetry.doneCount} Shipped
+                            {telemetry.doneCount} Done
                           </span>
                         </div>
                       </div>

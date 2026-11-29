@@ -152,6 +152,8 @@ export default function MetricCard({
   return (
     <div
       ref={cardRef}
+      role="region"
+      aria-label={`${label}: ${currentDisplayValue}${currentDisplayDay ? ` on ${currentDisplayDay}` : ''}`}
       onClick={onClick}
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
@@ -257,7 +259,7 @@ export default function MetricCard({
         onPointerLeave={() => setScrubIndex(null)}
         onTouchEnd={() => setScrubIndex(null)}
       >
-        <div className="flex items-end justify-between gap-1.5 h-8">
+        <div className="flex items-end justify-between gap-1.5 h-8" role="graphics-document" aria-label="7 day activity breakdown">
           {timelineData.map((item, idx) => {
             const isHovered = scrubIndex === idx
             const isDefaultState = scrubIndex === null
@@ -265,8 +267,13 @@ export default function MetricCard({
             return (
               <div
                 key={item.day}
+                tabIndex={0}
+                role="graphics-symbol"
+                aria-label={`${item.day}: ${item.val}`}
+                onFocus={() => setScrubIndex(idx)}
+                onBlur={() => setScrubIndex(null)}
                 onMouseEnter={() => setScrubIndex(idx)}
-                className="relative flex-1 h-full flex flex-col justify-end items-center cursor-pointer py-0.5"
+                className="relative flex-1 h-full flex flex-col justify-end items-center cursor-pointer py-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-stone-900 rounded-sm"
               >
                 {/* Visual Pill Bar */}
                 <div

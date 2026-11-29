@@ -21,18 +21,34 @@ export function Dropdown({
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && isOpen) {
+        setIsOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   return (
     <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
-      <div onClick={() => setIsOpen((prev) => !prev)} className="cursor-pointer">
+      <div
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        className="cursor-pointer"
+      >
         {trigger}
       </div>
 
       {isOpen && (
         <div
+          role="menu"
+          aria-orientation="vertical"
           className={`
             absolute z-50 mt-1.5 w-52 rounded-xl bg-white border border-stone-200/90
             shadow-[0_12px_32px_-4px_rgba(18,19,22,0.12)] p-1.5
@@ -43,7 +59,7 @@ export function Dropdown({
         >
           {items.map((item, idx) => {
             if (item.type === 'divider') {
-              return <div key={idx} className="my-1 border-t border-stone-100" />;
+              return <div key={idx} role="separator" className="my-1 border-t border-stone-100" />;
             }
 
             const isDanger = item.danger;
@@ -52,6 +68,7 @@ export function Dropdown({
               <button
                 key={item.id || idx}
                 type="button"
+                role="menuitem"
                 disabled={item.disabled}
                 onClick={() => {
                   item.onClick?.();
@@ -59,7 +76,7 @@ export function Dropdown({
                 }}
                 className={`
                   w-full flex items-center justify-between px-3 py-2 text-[12.5px] font-sans font-medium rounded-lg
-                  transition-colors duration-100 text-left
+                  transition-colors duration-100 text-left cursor-pointer focus:outline-none focus-visible:bg-stone-100
                   ${
                     item.disabled
                       ? 'text-stone-300 cursor-not-allowed'
@@ -70,7 +87,7 @@ export function Dropdown({
                 `}
               >
                 <div className="flex items-center gap-2">
-                  {item.icon && <span className="w-4 h-4 shrink-0 flex items-center justify-center">{item.icon}</span>}
+                  {item.icon && <span aria-hidden="true" className="w-4 h-4 shrink-0 flex items-center justify-center">{item.icon}</span>}
                   <span>{item.label}</span>
                 </div>
                 {item.shortcut && (

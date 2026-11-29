@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import InviteModal from '@/components/InviteModal'
 import MetricCard from '@/components/MetricCard'
 import TactileSegmentedControl from '@/components/TactileSegmentedControl'
@@ -105,6 +106,8 @@ export default function TeamPage() {
     )
   )
 
+  if (!activeOrg) return <WorkspaceSetupPage />
+
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen w-full bg-[#FAF8F5]">
@@ -112,7 +115,7 @@ export default function TeamPage() {
         <Sidebar />
 
         {/* Main Canvas */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           <DynamicHeader
             onOpenNewTask={isOwner ? () => setInviteModalOpen(true) : undefined}
@@ -135,10 +138,12 @@ export default function TeamPage() {
 
             {isOwner && (
               <button
+                type="button"
                 onClick={() => setInviteModalOpen(true)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+                aria-label="Invite new member to workspace"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
               >
-                <PlusIcon size={15} strokeWidth={2.5} />
+                <PlusIcon size={15} strokeWidth={2.5} aria-hidden="true" />
                 <span>Invite Member</span>
               </button>
             )}
@@ -188,14 +193,28 @@ export default function TeamPage() {
           {/* Search & Tactile Mechanical Filter Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
             <div className="relative flex-1 max-w-md">
-              <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+              <SearchIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
                 placeholder="Search member by name, role, email..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-xs font-medium bg-white rounded-2xl border border-stone-200 shadow-2xs outline-none focus:border-stone-400 font-sans transition-all focus:shadow-sm"
+                onKeyDown={e => {
+                  if (e.key === 'Escape') setSearch('')
+                }}
+                aria-label="Search members by name, role, or email"
+                className="w-full pl-9 pr-9 py-2 text-xs font-medium bg-white rounded-2xl border border-stone-200 shadow-2xs outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 font-sans transition-all focus:shadow-sm"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear member search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-500 hover:text-stone-800 flex items-center justify-center text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                >
+                  ×
+                </button>
+              )}
             </div>
 
             {/* Kinetic Sliding Pill Segmented Switch */}
@@ -212,18 +231,38 @@ export default function TeamPage() {
           </div>
 
           {/* Bento Member Grid with Kinetic Alive Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-12">
-            {filtered.map(member => (
-              <KineticMemberCard
-                key={member.id}
-                member={member}
-                onMessage={() => {
-                  router.push('/messages')
-                  toast.success(`Opening chat with ${member.name}`)
+          {filtered.length === 0 ? (
+            <div className="my-12 p-8 rounded-3xl bg-white border border-stone-200/80 text-center max-w-md mx-auto flex flex-col items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-stone-100 flex items-center justify-center text-stone-400 mb-3">
+                <UsersIcon size={22} aria-hidden="true" />
+              </div>
+              <h3 className="text-base font-bold text-stone-900 mb-1">No members found</h3>
+              <p className="text-xs text-stone-500 mb-4">No team members match your filter criteria.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setStatusFilter('all')
                 }}
-              />
-            ))}
-          </div>
+                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-12">
+              {filtered.map(member => (
+                <KineticMemberCard
+                  key={member.id}
+                  member={member}
+                  onMessage={() => {
+                    router.push('/messages')
+                    toast.success(`Opening chat with ${member.name}`)
+                  }}
+                />
+              ))}
+            </div>
+          )}
 
         </main>
       </div>

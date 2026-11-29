@@ -10,7 +10,7 @@ import StripedLoader from '@/components/StripedLoader';
 
 /* ── Tiny Icons ── */
 const GoogleIcon = () => (
-  <svg width={18} height={18} viewBox="0 0 24 24">
+  <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24">
     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
     <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
@@ -19,46 +19,62 @@ const GoogleIcon = () => (
 );
 
 const GitHubIcon = () => (
-  <svg width={18} height={18} viewBox="0 0 24 24" fill="#111318">
+  <svg aria-hidden="true" width={18} height={18} viewBox="0 0 24 24" fill="#111318">
     <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
   </svg>
 );
 
 const MailIcon = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
     <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" /><polyline points="22,6 12,13 2,6" />
   </svg>
 );
 
 const LockIcon = () => (
-  <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+  <svg aria-hidden="true" width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
   </svg>
 );
 
-function Field({ label, type = 'text', value, onChange, placeholder, error, icon }) {
+function Field({ label, type = 'text', value, onChange, placeholder, error, icon, id }) {
+  const generatedId = React.useId();
+  const inputId = id || generatedId;
+  const errorId = `${inputId}-error`;
+
   return (
     <div className="mb-4">
-      <label className="block text-xs font-bold text-stone-700 mb-1.5">{label}</label>
+      <label htmlFor={inputId} className="block text-xs font-bold text-stone-700 mb-1.5 cursor-pointer">
+        {label}
+      </label>
       <div className="relative">
         {icon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
+          <div aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
             {icon}
           </div>
         )}
         <input
+          id={inputId}
           type={type}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all ${icon ? 'pl-10 pr-3.5' : 'px-3.5'
-            } ${error
-              ? 'border-rose-400 ring-2 ring-rose-200'
-              : 'border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
-            }`}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all duration-150 ${
+            icon ? 'pl-10 pr-3.5' : 'px-3.5'
+          } ${
+            error
+              ? 'border-rose-400 ring-2 ring-rose-200 focus:border-rose-500'
+              : 'border-stone-200/90 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10'
+          }`}
         />
       </div>
-      {error && <div className="text-[11px] text-rose-500 mt-1 font-semibold flex items-center gap-1"><AlertTriangleIcon size={12} /><span>{error}</span></div>}
+      {error && (
+        <div id={errorId} role="alert" className="text-[11px] text-rose-500 mt-1.5 font-semibold flex items-center gap-1">
+          <AlertTriangleIcon size={12} />
+          <span>{error}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -146,9 +162,27 @@ export default function LoginPage() {
   const [emailErr, setEmailErr] = useState('');
   const [pwErr, setPwErr] = useState('');
 
+  const [generalErr, setGeneralErr] = useState('');
+
   const handleDemoSignIn = () => {
-    toast.success('Signed in with Demo Account!');
+    toast.success('Preview loaded — changes stay in this browser.');
     demoLogin();
+  };
+
+  const handleGoogleLogin = async () => {
+    try {
+      await googleLogin();
+    } catch (err) {
+      toast.error(err.message || 'Google sign-in is currently unavailable');
+    }
+  };
+
+  const handleGithubLogin = async () => {
+    try {
+      await githubLogin();
+    } catch (err) {
+      toast.error(err.message || 'GitHub sign-in is currently unavailable');
+    }
   };
 
   useEffect(() => {
@@ -172,25 +206,36 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e?.preventDefault();
+    let hasErr = false;
+    setEmailErr('');
+    setPwErr('');
+    setGeneralErr('');
+
     if (!email) {
       setEmailErr('Email is required');
-      return;
+      hasErr = true;
     }
     if (!password) {
       setPwErr('Password is required');
-      return;
+      hasErr = true;
     }
+    if (hasErr) return;
 
     setLoading(true);
-    setEmailErr('');
-    setPwErr('');
     try {
       const result = await loginApi({ email, password });
       login(result.user, result.token);
       toast.success('Welcome back!');
       router.push('/dashboard');
     } catch (error) {
-      setPwErr(error.message || 'Invalid email or password');
+      const msg = error.message || 'Invalid email or password';
+      if (msg.toLowerCase().includes('email')) {
+        setEmailErr(msg);
+      } else if (msg.toLowerCase().includes('password')) {
+        setPwErr(msg);
+      } else {
+        setGeneralErr(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -202,7 +247,7 @@ export default function LoginPage() {
       <LeftPanel />
 
       {/* Right Sign-In Panel */}
-      <div className="w-full lg:w-[480px] shrink-0 flex items-center justify-center bg-white px-7 py-8 md:px-12 md:py-10 shadow-2xl border-l border-stone-200/80 min-h-screen">
+      <div className="w-full lg:w-[480px] shrink-0 flex items-center justify-center bg-white px-7 py-8 md:px-12 md:py-10 shadow-2xl border-l border-stone-200/80 min-h-screen animate-in fade-in duration-300">
         <div className="w-full max-w-[360px]">
 
           {/* Header with High-Low Typographic Pairing */}
@@ -218,21 +263,29 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {generalErr && (
+            <div role="alert" className="mb-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 flex items-center gap-2">
+              <AlertTriangleIcon size={14} className="shrink-0 text-rose-600" />
+              <span>{generalErr}</span>
+            </div>
+          )}
 
           {/* Social Logins */}
           <div className="grid grid-cols-2 gap-2 mb-4">
             <button
-              onClick={googleLogin}
+              onClick={handleGoogleLogin}
               type="button"
-              className="py-2.5 px-3 rounded-2xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
+              aria-label="Sign in with Google"
+              className="py-2.5 px-3 rounded-2xl border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
             >
               <GoogleIcon />
               <span>Google</span>
             </button>
             <button
-              onClick={githubLogin}
+              onClick={handleGithubLogin}
               type="button"
-              className="py-2.5 px-3 rounded-2xl border border-stone-200 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-98"
+              aria-label="Sign in with GitHub"
+              className="py-2.5 px-3 rounded-2xl border border-stone-200/90 bg-white hover:bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
             >
               <GitHubIcon />
               <span>GitHub</span>
@@ -247,7 +300,7 @@ export default function LoginPage() {
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <Field
               label="Email address"
               type="email"
@@ -255,6 +308,7 @@ export default function LoginPage() {
               onChange={v => {
                 setEmail(v);
                 setEmailErr('');
+                setGeneralErr('');
               }}
               placeholder="alex@meridian.io"
               error={emailErr}
@@ -268,6 +322,7 @@ export default function LoginPage() {
               onChange={v => {
                 setPassword(v);
                 setPwErr('');
+                setGeneralErr('');
               }}
               placeholder="••••••••"
               error={pwErr}
@@ -279,7 +334,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => router.push('/forgot-password')}
-                className="text-xs font-bold text-stone-900 hover:underline cursor-pointer"
+                className="text-xs font-bold text-stone-900 hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm px-1 py-0.5"
               >
                 Reset
               </button>
@@ -294,26 +349,28 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-98"
+              aria-busy={loading ? 'true' : undefined}
+              className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 disabled:opacity-50"
             >
               {loading ? 'Authenticating...' : 'Sign in to Workspace'}
-              {!loading && <span>→</span>}
+              {!loading && <span aria-hidden="true">→</span>}
             </button>
 
-            {/* Quick Demo Sign In for Instant Testing */}
+            {process.env.NODE_ENV !== 'production' && (
             <div className="mt-3 pt-3 border-t border-stone-100">
               <button
                 type="button"
                 onClick={handleDemoSignIn}
-                className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-violet-50 via-purple-50 to-amber-50 hover:from-violet-100 hover:to-amber-100 border border-violet-200/90 text-violet-950 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-98 group"
+                className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-violet-50 via-purple-50 to-amber-50 hover:from-violet-100 hover:to-amber-100 border border-violet-200/90 text-violet-950 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 group"
               >
                 <SparklesIcon size={14} className="text-violet-600 group-hover:rotate-12 transition-transform" />
-                <span>One-Click Demo Sign In</span>
+                <span>Open sample workspace</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-200/70 text-violet-800 uppercase font-extrabold tracking-wide">
-                  Testing
+                  Local only
                 </span>
               </button>
             </div>
+            )}
           </form>
 
           {/* Footer Note */}
@@ -322,7 +379,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => router.push('/signup')}
-              className="text-xs font-bold text-stone-900 hover:underline cursor-pointer"
+              className="text-xs font-bold text-stone-900 hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm px-1 py-0.5"
             >
               Create Account
             </button>

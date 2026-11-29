@@ -1,4 +1,20 @@
+import {
+    isDemoPreviewSession,
+    getDemoTasks,
+    addDemoTask,
+    updateDemoTask,
+    deleteDemoTask,
+    getDemoSubtasks,
+    addDemoSubtask,
+    toggleDemoSubtask,
+    deleteDemoSubtask,
+    getDemoComments,
+    addDemoComment,
+    updateDemoComment,
+    deleteDemoComment
+} from "./demoPreview"
 export async function addTask(data) {
+    if (isDemoPreviewSession()) return { success: true, message: "Saved in local preview.", result: addDemoTask(data) }
     const response = await fetch("/api/tasks/add_task", {
         method: "POST",
         headers: {
@@ -17,6 +33,10 @@ export async function addTask(data) {
 }
 
 export async function getTasks(data){
+    if (isDemoPreviewSession()) {
+        const orgId = typeof data === "object" && data !== null ? data.organization_id : data
+        return { success: true, result: getDemoTasks(orgId) }
+    }
     const orgId = typeof data === 'object' && data !== null ? data.organization_id : data;
     const response = await fetch(`/api/tasks?organization_id=${orgId}`, {
         method: "GET",
@@ -35,6 +55,10 @@ export async function getTasks(data){
 }
 
 export async function updateTask(data){
+    if (isDemoPreviewSession()) {
+        const result = updateDemoTask(data)
+        return { success: Boolean(result), result }
+    }
     const response = await fetch("/api/tasks/update_task", {
         method: "PATCH",
         headers: {
@@ -53,6 +77,11 @@ export async function updateTask(data){
 }
 
 export async function deleteTask(data){
+    if (isDemoPreviewSession()) {
+        const taskId = typeof data === "object" && data !== null ? data.task_id : data
+        deleteDemoTask(taskId)
+        return { success: true }
+    }
     const payload = typeof data === 'object' && data !== null ? data : { task_id: data };
     const response = await fetch("/api/tasks/delete_task", {
         method: "DELETE",
@@ -74,6 +103,10 @@ export async function deleteTask(data){
 // ── Subtask Service Functions ────────────────────────────────────
 
 export async function addSubtask(data){
+    if (isDemoPreviewSession()) {
+        const result = addDemoSubtask(data)
+        return { success: Boolean(result), data: result }
+    }
     const response = await fetch("/api/tasks/subtask/add_subtask", {
         method: "POST",
         headers: {
@@ -92,6 +125,7 @@ export async function addSubtask(data){
 }
 
 export async function getSubtasks(task_id){
+    if (isDemoPreviewSession()) return { success: true, data: getDemoSubtasks(task_id) }
     const response = await fetch(`/api/tasks/subtask?task_id=${task_id}`, {
         method: "GET",
         headers: {
@@ -111,6 +145,10 @@ export async function getSubtasks(task_id){
 // PATCH /api/tasks/subtask/update_subtask?subtask_id={id}
 // Backend toggles is_completed, takes subtask_id as query param
 export async function updateSubtask(subtask_id){
+    if (isDemoPreviewSession()) {
+        const result = toggleDemoSubtask(subtask_id)
+        return { success: Boolean(result), data: result }
+    }
     const response = await fetch(`/api/tasks/subtask/update_subtask?subtask_id=${subtask_id}`, {
         method: "PATCH",
         headers: {
@@ -130,6 +168,10 @@ export async function updateSubtask(subtask_id){
 // DELETE /api/tasks/subtask/delete_subtask
 // Backend expects body: { subtaskId } (camelCase)
 export async function deleteSubtask(data){
+    if (isDemoPreviewSession()) {
+        const subtaskId = typeof data === "object" && data !== null ? data.subtaskId : data
+        return { success: deleteDemoSubtask(subtaskId) }
+    }
     const payload = typeof data === 'object' && data !== null ? data : { subtaskId: data };
     const response = await fetch("/api/tasks/subtask/delete_subtask", {
         method: "DELETE",
@@ -151,6 +193,7 @@ export async function deleteSubtask(data){
 // ── Comment Service Functions ────────────────────────────────────
 
 export async function getTaskComments(task_id){
+    if (isDemoPreviewSession()) return { success: true, data: getDemoComments(task_id) }
     const response = await fetch(`/api/tasks/comments?task_id=${task_id}`, {
         method: "GET",
         headers: {
@@ -168,6 +211,10 @@ export async function getTaskComments(task_id){
 }
 
 export async function addTaskComment(data){
+    if (isDemoPreviewSession()) {
+        const result = addDemoComment(data)
+        return { success: Boolean(result), data: result }
+    }
     const response = await fetch("/api/tasks/comments/add", {
         method: "POST",
         headers: {
@@ -186,6 +233,10 @@ export async function addTaskComment(data){
 }
 
 export async function editTaskComment(data){
+    if (isDemoPreviewSession()) {
+        const result = updateDemoComment(data)
+        return { success: Boolean(result), data: result }
+    }
     const response = await fetch("/api/tasks/comments/edit", {
         method: "PATCH",
         headers: {
@@ -204,6 +255,10 @@ export async function editTaskComment(data){
 }
 
 export async function deleteTaskComment(data){
+    if (isDemoPreviewSession()) {
+        const commentId = typeof data === "object" && data !== null ? data.comment_id : data
+        return { success: deleteDemoComment(commentId) }
+    }
     const payload = typeof data === 'object' && data !== null ? data : { comment_id: data };
     const response = await fetch("/api/tasks/comments/delete", {
         method: "DELETE",

@@ -60,7 +60,7 @@ export default function BillingPage() {
         <Sidebar />
 
         {/* Main Canvas */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           <DynamicHeader
             onOpenNewTask={() => toast.success('Add card modal')}
@@ -73,7 +73,7 @@ export default function BillingPage() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
             <div>
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-normal text-stone-950 tracking-tight font-serif">
+              <h1 className="text-3xl sm:text-5xl lg:text-6xl leading-tight font-normal text-stone-950 tracking-tight font-serif">
                 Workspace <em className="italic font-serif font-normal text-stone-900">Billing & Subscriptions</em>
               </h1>
               <p className="text-xs sm:text-sm text-stone-500 font-medium mt-1.5">

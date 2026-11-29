@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import CreateTaskModal from '@/components/CreateTaskModal'
 import { useOrg } from '@/context/OrgContext'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
@@ -179,6 +180,8 @@ export default function OrganizationPage() {
 
   const inviteCodeDisplay = activeOrg?.invite_code || activeOrg?.code || '—'
 
+  if (!activeOrg) return <WorkspaceSetupPage />
+
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen w-full bg-[#FAF8F5]">
@@ -186,7 +189,7 @@ export default function OrganizationPage() {
         <Sidebar />
 
         {/* Main Workspace Canvas */}
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
 
           <DynamicHeader
             onOpenNewTask={() => setModalOpen(true)}
@@ -199,8 +202,8 @@ export default function OrganizationPage() {
           {/* Page Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
             <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-normal text-stone-950 tracking-tight font-serif">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-3xl sm:text-5xl lg:text-6xl leading-tight font-normal text-stone-950 tracking-tight font-serif">
                   Organization <em className="italic font-serif font-normal text-stone-900">Workspace</em>
                 </h1>
                 {activeOrg && (
@@ -218,15 +221,15 @@ export default function OrganizationPage() {
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="px-4 py-2 rounded-2xl bg-white border border-stone-200 text-stone-800 hover:bg-stone-50 text-xs font-bold shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2 rounded-2xl bg-white border border-stone-200 text-stone-800 hover:bg-stone-50 text-xs font-bold shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               >
-                <PlusIcon size={12} />
+                <PlusIcon size={12} aria-hidden="true" />
                 <span>New Org</span>
               </button>
               <button
                 type="button"
                 onClick={openJoinModal}
-                className="px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+                className="px-4 py-2 rounded-2xl bg-[#111318] hover:bg-black text-white text-xs font-bold shadow-md transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
               >
                 Join Org
               </button>
@@ -267,7 +270,7 @@ export default function OrganizationPage() {
               {/* ── 1. Overview Section ── */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-2xs mb-8">
                 <div className="flex items-center justify-between mb-6 pb-4 border-b border-stone-100">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-[#111318] text-lime-400 flex items-center justify-center shadow-md">
                       <BuildingIcon size={22} strokeWidth={2} />
                     </div>
@@ -324,7 +327,7 @@ export default function OrganizationPage() {
               {/* ── 2. Members Section ── */}
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-stone-200/80 shadow-2xs mb-8">
                 <div className="flex items-center justify-between mb-6 pb-4 border-b border-stone-100">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight">
                       Organization <em className="italic font-serif font-normal text-stone-800">Members</em>
                     </h2>
@@ -354,7 +357,7 @@ export default function OrganizationPage() {
                         key={member.id || member.email}
                         className="p-5 rounded-2xl bg-[#FAF8F5] border border-stone-200/80 shadow-2xs flex items-center justify-between hover:shadow-xs transition-all"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                           <div
                             className="w-11 h-11 rounded-2xl text-white font-extrabold text-xs flex items-center justify-center shadow-xs"
                             style={{ backgroundColor: member.avatarColor || '#8b5cf6' }}
@@ -415,7 +418,7 @@ export default function OrganizationPage() {
                         type="button"
                         onClick={handleAcceptRequest}
                         disabled={actionLoading || !targetRequestId.trim()}
-                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#111318] hover:bg-black text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#111318] hover:bg-black text-white text-xs font-bold transition-all cursor-pointer disabled:opacity-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                       >
                         {actionLoading ? 'Processing...' : 'Accept'}
                       </button>
@@ -423,7 +426,7 @@ export default function OrganizationPage() {
                         type="button"
                         onClick={handleRejectRequest}
                         disabled={actionLoading || !targetRequestId.trim()}
-                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition-all cursor-pointer disabled:opacity-50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                       >
                         {actionLoading ? 'Processing...' : 'Reject'}
                       </button>
@@ -489,7 +492,7 @@ export default function OrganizationPage() {
                         <button
                           type="submit"
                           disabled={!isOwner || sendingInvite || !inviteEmail.trim()}
-                          className="w-full py-2.5 rounded-xl bg-[#111318] hover:bg-stone-900 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          className="w-full py-2.5 rounded-xl bg-[#111318] hover:bg-stone-900 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
                         >
                           {sendingInvite ? 'Sending Invitation...' : 'Send Invitation'}
                         </button>
@@ -521,7 +524,7 @@ export default function OrganizationPage() {
                       <button
                         type="button"
                         onClick={handleCopyInviteCode}
-                        className="w-full py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-900 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer"
+                        className="w-full py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-900 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                       >
                         {copiedCode ? (
                           <>

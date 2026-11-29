@@ -113,7 +113,7 @@ function OtpInput({ onComplete, hasError }) {
   };
 
   return (
-    <div className="flex gap-2 justify-center my-5">
+    <div className="flex gap-1.5 sm:gap-2 justify-center my-5">
       {vals.map((v, i) => (
         <input
           key={i}
@@ -123,13 +123,17 @@ function OtpInput({ onComplete, hasError }) {
           onKeyDown={e => handleKeyDown(i, e)}
           onPaste={handlePaste}
           maxLength={1}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete={i === 0 ? "one-time-code" : "off"}
           autoFocus={i === 0}
-          className={`w-[46px] h-[54px] rounded-2xl text-center text-xl font-bold font-mono text-stone-900 outline-none transition-all ${
+          aria-label={`Digit ${i + 1} of 6`}
+          className={`w-10 h-12 sm:w-[46px] sm:h-[54px] rounded-2xl text-center text-lg sm:text-xl font-bold font-mono text-stone-900 outline-none transition-all ${
             hasError
-              ? 'border-2 border-rose-400 bg-rose-50/20'
+              ? 'border-2 border-rose-400 bg-rose-50/20 focus:border-rose-500'
               : v
               ? 'border-2 border-stone-900 bg-stone-50'
-              : 'border border-stone-200 bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
+              : 'border border-stone-200 bg-white focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10'
           }`}
         />
       ))}
@@ -162,7 +166,7 @@ function Countdown({ onResend }) {
         <button
           type="button"
           onClick={() => { setT(300); onResend(); }}
-          className="bg-transparent border-none text-stone-900 font-bold text-xs cursor-pointer hover:underline"
+          className="bg-transparent border-none text-stone-900 font-bold text-xs cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm"
         >
           Resend code →
         </button>
@@ -173,7 +177,7 @@ function Countdown({ onResend }) {
           <button
             type="button"
             onClick={() => { setT(300); onResend(); }}
-            className="bg-transparent border-none text-stone-900 font-bold text-xs cursor-pointer hover:underline"
+            className="bg-transparent border-none text-stone-900 font-bold text-xs cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-sm"
           >
             Resend
           </button>
@@ -183,44 +187,51 @@ function Countdown({ onResend }) {
   );
 }
 
-function Field({ label, type = 'text', value, onChange, placeholder, error, icon, autoFocus }) {
+function Field({ label, type = 'text', value, onChange, placeholder, error, icon, autoFocus, id }) {
   const [showPw, setShowPw] = useState(false);
   const isPw = type === 'password';
+  const generatedId = React.useId();
+  const inputId = id || generatedId;
+  const errorId = `${inputId}-error`;
 
   return (
     <div className="mb-4">
-      <label className="block text-xs font-bold text-stone-700 mb-1.5">{label}</label>
+      <label htmlFor={inputId} className="block text-xs font-bold text-stone-700 mb-1.5 cursor-pointer">{label}</label>
       <div className="relative">
         {icon && (
-          <div className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
+          <div aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-stone-400">
             {icon}
           </div>
         )}
         <input
+          id={inputId}
           autoFocus={autoFocus}
           type={isPw && showPw ? 'text' : type}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all ${
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          className={`w-full py-2.5 text-xs font-medium text-stone-900 bg-white rounded-2xl border outline-none font-sans transition-all duration-150 ${
             isPw ? 'pr-10' : 'pr-3.5'
           } ${icon ? 'pl-10' : 'pl-3.5'} ${
             error
-              ? 'border-rose-400 ring-2 ring-rose-200'
-              : 'border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-200'
+              ? 'border-rose-400 ring-2 ring-rose-200 focus:border-rose-500'
+              : 'border-stone-200/90 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10'
           }`}
         />
         {isPw && (
           <button
             type="button"
             onClick={() => setShowPw(p => !p)}
-            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 bg-transparent border-none cursor-pointer"
+            aria-label={showPw ? 'Hide password' : 'Show password'}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 p-0.5 text-stone-400 hover:text-stone-600 bg-transparent border-none cursor-pointer focus:outline-none"
           >
             <EyeIcon open={showPw} />
           </button>
         )}
       </div>
-      {error && <div className="text-[11px] text-rose-500 mt-1 font-semibold flex items-center gap-1"><AlertTriangleIcon size={12} /><span>{error}</span></div>}
+      {error && <div id={errorId} role="alert" className="text-[11px] text-rose-500 mt-1.5 font-semibold flex items-center gap-1"><AlertTriangleIcon size={12} /><span>{error}</span></div>}
     </div>
   );
 }
@@ -390,12 +401,42 @@ export default function ForgotPasswordPage() {
       <div className="w-full lg:w-[480px] shrink-0 flex items-center justify-center bg-white px-7 py-8 md:px-12 md:py-10 shadow-2xl border-l border-stone-200/80 min-h-screen">
         <div className="w-full max-w-[360px]">
 
+          {/* Stepper Progress Indicator */}
+          <div className="flex items-center gap-1.5 mb-6" aria-label={`Step: ${step}`}>
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step !== 'request' ? 'bg-emerald-500 text-white' : 'bg-[#111318] text-white'
+              }`}>
+                {step !== 'request' ? <Check size={12} strokeWidth={3} /> : '1'}
+              </span>
+              <span className="text-[11px] font-bold text-stone-800">Email</span>
+            </div>
+            <div className="w-4 h-px bg-stone-300" />
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step === 'reset' || step === 'success' ? 'bg-emerald-500 text-white' : step === 'verify' ? 'bg-[#111318] text-white' : 'bg-stone-200 text-stone-600'
+              }`}>
+                {step === 'reset' || step === 'success' ? <Check size={12} strokeWidth={3} /> : '2'}
+              </span>
+              <span className="text-[11px] font-medium text-stone-500">Verify</span>
+            </div>
+            <div className="w-4 h-px bg-stone-300" />
+            <div className="flex-1 flex items-center gap-1.5">
+              <span className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold ${
+                step === 'success' ? 'bg-emerald-500 text-white' : step === 'reset' ? 'bg-[#111318] text-white' : 'bg-stone-200 text-stone-600'
+              }`}>
+                {step === 'success' ? <Check size={12} strokeWidth={3} /> : '3'}
+              </span>
+              <span className="text-[11px] font-medium text-stone-500">Reset</span>
+            </div>
+          </div>
+
           {step === 'request' && (
-            <div>
+            <div className="animate-in fade-in duration-200">
               <button
                 type="button"
                 onClick={() => router.push('/')}
-                className="bg-transparent border-none text-stone-500 hover:text-stone-900 text-xs font-bold cursor-pointer mb-5 p-0"
+                className="inline-flex items-center gap-1.5 text-stone-500 hover:text-stone-900 text-xs font-bold cursor-pointer mb-5 py-1.5 px-2 -ml-2 rounded-xl hover:bg-stone-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               >
                 ← Back to sign in
               </button>
@@ -435,16 +476,25 @@ export default function ForgotPasswordPage() {
                 type="button"
                 disabled={loading}
                 onClick={handleSendOtp}
-                className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60"
+                className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 disabled:opacity-60"
               >
                 {loading ? 'Sending code...' : 'Send Recovery Code'}
-                {!loading && <span>→</span>}
+                {!loading && <span aria-hidden="true">→</span>}
               </button>
             </div>
           )}
 
           {step === 'verify' && (
-            <div className="text-center">
+            <div className="text-center animate-in fade-in duration-200">
+              <div className="flex items-center justify-start mb-3">
+                <button
+                  type="button"
+                  onClick={() => setStep('request')}
+                  className="text-xs text-stone-500 hover:text-stone-900 font-semibold flex items-center gap-1 cursor-pointer py-1 px-2 -ml-2 rounded-xl hover:bg-stone-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
+                >
+                  ← Use different email
+                </button>
+              </div>
               <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mx-auto mb-4 shadow-2xs">
                 <Lock size={20} className="text-amber-700" />
               </div>
@@ -465,7 +515,7 @@ export default function ForgotPasswordPage() {
               />
 
               {otpErr && (
-                <p className="text-rose-500 text-[11px] font-semibold mb-3 flex items-center justify-center gap-1">
+                <p role="alert" className="text-rose-500 text-[11px] font-semibold mb-3 flex items-center justify-center gap-1">
                   <AlertTriangleIcon size={12} />
                   <span>Invalid or expired code. Please try again.</span>
                 </p>
@@ -484,7 +534,7 @@ export default function ForgotPasswordPage() {
                   type="button"
                   disabled={loading}
                   onClick={() => handleVerifyOtp()}
-                  className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer disabled:opacity-60"
+                  className="w-full py-3 rounded-2xl bg-[#111318] hover:bg-black text-white font-bold text-xs shadow-md transition-all cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 disabled:opacity-60"
                 >
                   {loading ? 'Verifying...' : 'Verify & Continue'}
                 </button>

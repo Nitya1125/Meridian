@@ -111,7 +111,7 @@ export default function TactileSegmentedControl({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(opt.id)}
-            className={`relative z-10 flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all duration-200 cursor-pointer outline-none active:scale-[0.93] ${
+            className={`relative z-10 flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all duration-200 cursor-pointer active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
               isActive
                 ? 'text-white'
                 : 'text-stone-600 hover:text-stone-900'

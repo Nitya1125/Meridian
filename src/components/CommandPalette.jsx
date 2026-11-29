@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   SearchIcon, HomeIcon, GridIcon, CalendarIcon, BarChartIcon,
@@ -84,6 +84,15 @@ export default function CommandPalette({ open, onClose }) {
 
   const categories = Array.from(new Set(filteredItems.map(i => i.category)))
 
+  useEffect(() => {
+    if (filteredItems[selectedIndex]) {
+      const el = document.getElementById(`command-item-${filteredItems[selectedIndex].id}`)
+      if (el) {
+        el.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  }, [selectedIndex, filteredItems])
+
   return (
     <div
       className="fixed inset-0 z-[999] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-stone-950/40 backdrop-blur-md animate-in fade-in duration-150"
@@ -93,17 +102,26 @@ export default function CommandPalette({ open, onClose }) {
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         className="w-full max-w-xl rounded-3xl bg-[#FAF8F5] shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[80vh] animate-in zoom-in-95 duration-150"
         onClick={e => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Header Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-stone-200/80 bg-white">
-          <SearchIcon size={18} className="text-stone-400 shrink-0" />
+          <SearchIcon size={18} className="text-stone-400 shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             autoFocus
             type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-results"
+            aria-autocomplete="list"
+            aria-activedescendant={filteredItems[selectedIndex] ? `command-item-${filteredItems[selectedIndex].id}` : undefined}
+            aria-label="Search pages, tasks, projects, or team members"
             value={query}
             onChange={e => {
               setQuery(e.target.value)
@@ -114,11 +132,13 @@ export default function CommandPalette({ open, onClose }) {
           />
           {query && (
             <button
+              type="button"
               onClick={() => {
                 setQuery('')
                 setSelectedIndex(0)
               }}
-              className="text-xs text-stone-400 hover:text-stone-600 px-1.5 py-0.5 rounded-md hover:bg-stone-200"
+              aria-label="Clear search query"
+              className="text-xs text-stone-400 hover:text-stone-600 px-1.5 py-0.5 rounded-md hover:bg-stone-200 transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
               Clear
             </button>
@@ -129,11 +149,11 @@ export default function CommandPalette({ open, onClose }) {
         </div>
 
         {/* Results List */}
-        <div className="flex-1 overflow-y-auto p-2 space-y-3">
+        <div id="command-palette-results" role="listbox" aria-label="Command suggestions" className="flex-1 overflow-y-auto p-2 space-y-3">
           {filteredItems.length === 0 ? (
             <div className="py-12 text-center text-stone-400 flex flex-col items-center justify-center">
               <div className="w-10 h-10 rounded-2xl bg-stone-100 flex items-center justify-center text-stone-400 mb-2">
-                <SearchIcon size={20} />
+                <SearchIcon size={20} aria-hidden="true" />
               </div>
               <p className="text-xs font-medium">No results found for &ldquo;{query}&rdquo;</p>
             </div>
@@ -151,9 +171,12 @@ export default function CommandPalette({ open, onClose }) {
                     return (
                       <div
                         key={item.id}
+                        id={`command-item-${item.id}`}
+                        role="option"
+                        aria-selected={isSelected}
                         onClick={() => handleSelect(item)}
                         onMouseEnter={() => setSelectedIndex(globalIdx)}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-2xl cursor-pointer transition-all ${
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-2xl cursor-pointer transition-all active:scale-[0.99] ${
                           isSelected
                             ? 'bg-[#111318] text-white shadow-sm'
                             : 'text-stone-700 hover:bg-white'

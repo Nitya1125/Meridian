@@ -89,6 +89,8 @@ export function TactileTabs({
   return (
     <div
       ref={containerRef}
+      role="tablist"
+      aria-orientation="horizontal"
       className={`
         relative inline-flex items-center rounded-xl select-none
         ${sc.container}
@@ -127,10 +129,13 @@ export function TactileTabs({
             key={opt.id}
             ref={(el) => (buttonRefs.current[opt.id] = el)}
             type="button"
+            role="tab"
+            aria-selected={isActive}
             onClick={() => onChange(opt.id)}
             className={`
               relative z-10 inline-flex items-center justify-center font-sans font-semibold rounded-lg cursor-pointer
-              transition-colors duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]
+              transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]
+              focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 active:scale-[0.96]
               ${sc.btn}
               ${
                 isActive

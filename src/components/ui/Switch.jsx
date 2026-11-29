@@ -42,13 +42,13 @@ export function Switch({
           checked={checked}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          className="sr-only"
+          className="sr-only peer"
           {...props}
         />
         <div
           className={`
             ${cfg.track} rounded-full transition-colors duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]
-            p-0.5 border
+            p-0.5 border peer-focus-visible:ring-2 peer-focus-visible:ring-stone-900 peer-focus-visible:ring-offset-2 active:scale-95
             ${
               checked
                 ? 'bg-[#111318] border-[#111318]'

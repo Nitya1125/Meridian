@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { getCurrentUser } from "../Service/authService"
+import { DEMO_PREVIEW_AVAILABLE, DEMO_TOKEN, setDemoPreviewEnabled } from "../Service/demoPreview"
 
 const AuthContext = createContext(null)
 
@@ -10,6 +11,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [isDemoMode, setIsDemoMode] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
@@ -17,17 +19,25 @@ export function AuthProvider({ children }) {
 
     const checkUser = async () => {
       try {
-        // Check for local demo token first
+        // Demo sessions are deliberately local-only and unavailable in production.
         try {
           const localToken = localStorage.getItem('meridian_token')
           const localUserStr = localStorage.getItem('meridian_user')
-          if (localToken && localToken.startsWith('demo_') && localUserStr) {
-            if (isMounted) {
-              setUser(JSON.parse(localUserStr))
-              setToken(localToken)
-              setLoading(false)
+          if (localToken?.startsWith('demo_')) {
+            if (DEMO_PREVIEW_AVAILABLE && localUserStr) {
+              const localUser = JSON.parse(localUserStr)
+              if (isMounted) {
+                setUser(localUser)
+                setToken(localToken)
+                setIsDemoMode(true)
+                setDemoPreviewEnabled(true)
+              }
+              return
             }
-            return
+
+            localStorage.removeItem('meridian_token')
+            localStorage.removeItem('meridian_user')
+            setDemoPreviewEnabled(false)
           }
         } catch {}
 
@@ -37,26 +47,30 @@ export function AuthProvider({ children }) {
         if (result && result.user) {
           setUser(result.user)
           setToken("authenticated")
+          setIsDemoMode(false)
+          setDemoPreviewEnabled(false)
         } else {
           setUser(null)
           setToken(null)
+          setIsDemoMode(false)
+          setDemoPreviewEnabled(false)
           try {
             localStorage.removeItem('meridian_token')
             localStorage.removeItem('meridian_user')
           } catch {}
         }
-      } catch (error) {
+      } catch {
         if (!isMounted) return
         setUser(null)
         setToken(null)
+        setIsDemoMode(false)
+        setDemoPreviewEnabled(false)
         try {
           localStorage.removeItem('meridian_token')
           localStorage.removeItem('meridian_user')
         } catch {}
       } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
+        if (isMounted) setLoading(false)
       }
     }
 
@@ -68,39 +82,49 @@ export function AuthProvider({ children }) {
   }, [])
 
   const login = (userData, jwtToken) => {
+    const demoSession = DEMO_PREVIEW_AVAILABLE && Boolean(jwtToken?.startsWith('demo_'))
     setUser(userData)
     setToken(jwtToken || "authenticated")
+    setIsDemoMode(demoSession)
+    setDemoPreviewEnabled(demoSession)
     try {
       if (jwtToken) localStorage.setItem('meridian_token', jwtToken)
       localStorage.setItem('meridian_user', JSON.stringify(userData))
-    } catch (e) {
-      console.error('Storage write error', e)
+    } catch (error) {
+      console.error('Storage write error', error)
     }
   }
 
   const demoLogin = () => {
+    if (!DEMO_PREVIEW_AVAILABLE) return
+
     const demoUser = {
-      id: 'usr_demo_01',
+      id: 1,
+      user_id: 1,
       name: 'Alex Johnson',
+      first_name: 'Alex',
+      last_name: 'Johnson',
       email: 'alex.johnson@meridian.io',
       role: 'Product Lead',
       avatar: '#8b5cf6',
       initials: 'AJ',
-      workspace: 'Meridian Core Workspace'
+      workspace: 'Meridian Studio'
     }
-    const demoToken = 'demo_jwt_token_meridian_prod'
-    login(demoUser, demoToken)
+
+    login(demoUser, DEMO_TOKEN)
     router.push('/dashboard')
   }
 
   const logout = () => {
     setUser(null)
     setToken(null)
+    setIsDemoMode(false)
+    setDemoPreviewEnabled(false)
     try {
       localStorage.removeItem('meridian_token')
       localStorage.removeItem('meridian_user')
-    } catch (e) {
-      console.error('Storage clear error', e)
+    } catch (error) {
+      console.error('Storage clear error', error)
     }
     router.push('/')
   }
@@ -114,6 +138,7 @@ export function AuthProvider({ children }) {
         token,
         loading,
         isAuthenticated,
+        isDemoMode,
         login,
         demoLogin,
         logout,

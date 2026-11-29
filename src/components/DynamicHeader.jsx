@@ -67,7 +67,7 @@ export default function DynamicHeader({
   const membersRef = useRef(null)
   const notifRef = useRef(null)
 
-  // Outside click listener for all floating popovers
+  // Outside click & Escape listener for all floating popovers
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (orgMenuRef.current && !orgMenuRef.current.contains(e.target)) {
@@ -83,8 +83,22 @@ export default function DynamicHeader({
         setNotifOpen(false)
       }
     }
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOrgDropdownOpen(false)
+        setAssuranceOpen(false)
+        setMembersOpen(false)
+        setNotifOpen(false)
+      }
+    }
+
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [])
 
   // Fetch real members of the active organization
@@ -157,7 +171,7 @@ export default function DynamicHeader({
     }
   ] : [])
 
-  // Live Sprint Assurance Calculations from Shared TaskContext or Props
+  // Live task counts from the shared task list or current view
   const { sprintMetrics, tasks: liveTasks = [] } = useTasks() || {}
 
   const taskList = (allTasks && allTasks.length > 0)
@@ -166,15 +180,15 @@ export default function DynamicHeader({
     ? liveTasks
     : []
 
-  const doneCountFromList = taskList.filter(t => t.status === 'DONE' || t.status === 'READY' || t.status === 'COMPLETED').length
+  const doneCountFromList = taskList.filter(t => t.status === 'DONE' || t.status === 'COMPLETED').length
   const inProgressCountFromList = taskList.filter(t => t.status === 'IN_PROGRESS' || t.status === 'INPROGRESS').length
-  const reviewCountFromList = taskList.filter(t => t.status === 'REVIEW' || t.status === 'UNDER_REVIEW').length
+  const reviewCountFromList = taskList.filter(t => t.status === 'REVIEW' || t.status === 'UNDER_REVIEW' || t.status === 'READY').length
   const todoCountFromList = taskList.filter(t => t.status === 'TODO' || t.status === 'BACKLOG' || !t.status).length
 
   const doneTasks = columns
     ? (columns.find(c => {
         const id = String(c.id).toUpperCase()
-        return id === 'READY' || id === 'DONE'
+        return id === 'DONE'
       })?.tasks?.length ?? doneCountFromList)
     : doneCountFromList
 
@@ -207,7 +221,6 @@ export default function DynamicHeader({
   const effectiveTodo = computedTotal > 0 ? todoTasks : (sprintMetrics?.todoTasks || todoTasks)
 
   const completionPct = totalTasks > 0 ? Math.round((effectiveDone / totalTasks) * 100) : 0
-  const confidenceScore = totalTasks > 0 ? Math.min(99, Math.max(50, completionPct + 16)) : 100
 
   // Notification handlers
   const handleAcceptRequest = async (requestId) => {
@@ -254,8 +267,8 @@ export default function DynamicHeader({
   }
 
   const totalBadges = Math.max(notifications?.length || 0, pendingJoinRequests?.length || 0)
-  const currentOrgName = activeOrg?.name || "Select Workspace"
-  const currentOrgRole = activeOrg?.role || (activeOrg?.created_by === user?.id ? "Owner" : "Workspace")
+  const currentOrgName = activeOrg?.name || "Set up workspace"
+  const currentOrgRole = activeOrg?.role || (activeOrg?.created_by === user?.id ? "Owner" : "Setup")
 
   const isAnyOpen = Boolean(orgDropdownOpen || assuranceOpen || membersOpen || notifOpen)
 
@@ -282,7 +295,7 @@ export default function DynamicHeader({
         {/* ════════════════════════════════════════════════════════════════ */}
         {/* DYNAMIC ISLAND COMMAND CAPSULE (LEFT ALIGNED)                    */}
         {/* ════════════════════════════════════════════════════════════════ */}
-        <div className="flex items-center flex-nowrap gap-1.5 sm:gap-2 px-3 py-1.5 bg-[#111318] text-white rounded-full shadow-xl shadow-black/15 border border-white/12 hover:border-white/20 transition-all duration-300 backdrop-blur-xl max-w-full overflow-visible self-start lg:self-auto">
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:flex-nowrap sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-[#111318] text-white rounded-2xl sm:rounded-full shadow-xl shadow-black/15 border border-white/12 hover:border-white/20 transition-all duration-300 backdrop-blur-xl max-w-full overflow-visible self-start lg:self-auto">
           
           {/* ──────────────────────────────────────────────────────────── */}
           {/* 1. INTERACTIVE WORKSPACE SELECTOR SEGMENT                    */}
@@ -295,13 +308,19 @@ export default function DynamicHeader({
                 setAssuranceOpen(false)
                 setMembersOpen(false)
               }}
-              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group select-none text-left"
-              title="Click to switch organization or workspace"
+              aria-haspopup="dialog"
+              aria-expanded={orgDropdownOpen}
+              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group select-none text-left active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400"
+              title={activeOrg ? "Switch workspace" : "Create or join a workspace"}
             >
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-lime-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-lime-500" />
-              </span>
+              {activeOrg ? (
+                <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-lime-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-lime-500" />
+                </span>
+              ) : (
+                <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-stone-500" />
+              )}
 
               <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wide">
                 <span className="text-lime-400 uppercase text-[9px] font-sans font-bold bg-lime-950/90 px-2 py-0.5 rounded-full border border-lime-500/30 shrink-0">
@@ -321,14 +340,14 @@ export default function DynamicHeader({
 
             {/* Workspace Switcher Popover */}
             {orgDropdownOpen && (
-              <div className="absolute left-0 mt-3 w-80 bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute left-0 mt-3 w-[min(calc(100vw-2rem),20rem)] sm:w-80 max-w-[calc(100vw-2rem)] bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
                 
                 <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 mb-2">
                   <div className="flex items-center gap-2">
                     <div className="w-5 h-5 rounded-lg bg-white/10 flex items-center justify-center text-lime-400">
                       <IconlyBuilding size={14} primaryColor="#a3e635" />
                     </div>
-                    <span className="text-xs font-bold text-stone-200">Your Organizations</span>
+                    <span className="text-xs font-bold text-stone-200">Your workspaces</span>
                   </div>
                   <span className="text-[10px] font-mono font-bold bg-white/10 text-lime-400 px-2 py-0.5 rounded-full">
                     {approvedOrgs.length} Workspaces
@@ -397,7 +416,7 @@ export default function DynamicHeader({
 
                   {approvedOrgs.length === 0 && (
                     <div className="px-3 py-3 text-xs text-stone-400 text-center">
-                      No organizations found. Create or join one below.
+                      No workspaces found. Create or join one below.
                     </div>
                   )}
                 </div>
@@ -415,7 +434,7 @@ export default function DynamicHeader({
                     <div className="w-5 h-5 rounded-lg bg-lime-400/20 text-lime-400 flex items-center justify-center">
                       <IconlyPlus size={12} primaryColor="#a3e635" />
                     </div>
-                    <span>Create New Organization</span>
+                    <span>Create workspace</span>
                   </button>
                   <button
                     type="button"
@@ -428,18 +447,20 @@ export default function DynamicHeader({
                     <div className="w-5 h-5 rounded-lg bg-white/10 text-stone-300 flex items-center justify-center">
                       <IconlyMembers size={12} primaryColor="#d6d3d1" />
                     </div>
-                    <span>Join Organization</span>
+                    <span>Join workspace</span>
                   </button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Divider between Workspace and Sprint */}
+          {activeOrg && (
+            <>
+          {/* Divider between workspace and task overview */}
           <span className="h-3.5 w-px bg-white/15 shrink-0 hidden md:block" />
 
           {/* ──────────────────────────────────────────────────────────── */}
-          {/* 2. SPRINT STATUS SEGMENT                                     */}
+          {/* 2. TASK OVERVIEW SEGMENT                                    */}
           {/* ──────────────────────────────────────────────────────────── */}
           <div className="relative hidden md:block" ref={assuranceRef}>
             <button
@@ -449,17 +470,20 @@ export default function DynamicHeader({
                 setOrgDropdownOpen(false)
                 setMembersOpen(false)
               }}
-              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group text-xs select-none"
-              title="View sprint deliverables details"
+              aria-haspopup="dialog"
+              aria-expanded={assuranceOpen}
+              aria-label="View task progress overview"
+              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group text-xs select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400"
+              title="View task progress"
             >
               <div className="flex items-center gap-1.5">
                 <IconlyCalendar size={13} primaryColor="#a3e635" />
-                <span className="text-white font-semibold text-xs">{activeOrg?.name ? `${activeOrg.name} Sprint` : "Active Sprint"}</span>
+                <span className="text-white font-semibold text-xs">Task progress</span>
               </div>
               <span className="text-stone-400 text-[11px]">{totalTasks > 0 ? `${totalTasks} tasks` : '0 tasks'}</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-medium border border-emerald-500/30">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-                <span>{completionPct >= 100 && totalTasks > 0 ? 'Completed' : completionPct > 0 ? `${completionPct}% done` : 'Active'}</span>
+                <span>{totalTasks === 0 ? 'No tasks' : completionPct >= 100 ? 'Complete' : `${completionPct}% done`}</span>
               </span>
               <ChevronDownIcon
                 size={10}
@@ -471,29 +495,29 @@ export default function DynamicHeader({
 
             {/* Sprint Overview Popover */}
             {assuranceOpen && (
-              <div className="absolute left-1/2 -translate-x-1/2 mt-3 w-80 sm:w-88 bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-3 w-[min(calc(100vw-2rem),22rem)] sm:w-88 max-w-[calc(100vw-2rem)] bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
                 
-                {/* Sprint Header */}
+                {/* Task overview header */}
                 <div className="flex items-center justify-between pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-lime-400">
                       <IconlyCalendar size={18} primaryColor="#a3e635" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white">{activeOrg?.name ? `${activeOrg.name} Sprint` : "Active Sprint"}</div>
-                      <div className="text-[11px] text-stone-400">{effectiveDone} of {totalTasks} deliverables done</div>
+                      <div className="text-xs font-bold text-white">{activeOrg?.name || 'Workspace'} tasks</div>
+                      <div className="text-[11px] text-stone-400">{effectiveDone} of {totalTasks} tasks done</div>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    {completionPct >= 100 && totalTasks > 0 ? 'Completed' : 'On track'}
+                    {totalTasks === 0 ? 'No tasks yet' : completionPct >= 100 ? 'Complete' : `${completionPct}% complete`}
                   </span>
                 </div>
 
                 {/* Progress Bar */}
                 <div className="py-3 border-b border-white/10 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-medium">
-                    <span className="text-stone-300">Sprint Progress</span>
+                    <span className="text-stone-300">Task completion</span>
                     <span className="text-white font-bold">{completionPct}% ({effectiveDone}/{totalTasks} tasks)</span>
                   </div>
                   <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
@@ -541,15 +565,15 @@ export default function DynamicHeader({
                       <IconlyShield size={16} primaryColor="#34d399" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-emerald-400 truncate">0 Blockers</div>
-                      <div className="text-[10px] text-stone-400 truncate">No issues</div>
+                      <div className="text-xs font-bold text-sky-300 truncate">{effectiveReview} In review</div>
+                      <div className="text-[10px] text-stone-400 truncate">Waiting for feedback</div>
                     </div>
                   </div>
                 </div>
 
                 {/* Footer Action */}
                 <div className="pt-2 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[11px] text-stone-400">Pacing well for Friday</span>
+                  <span className="text-[11px] text-stone-400">Review owners and next steps</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -565,8 +589,12 @@ export default function DynamicHeader({
               </div>
             )}
           </div>
+            </>
+          )}
 
-          {/* Divider between Sprint and Members */}
+          {activeOrg && (
+            <>
+          {/* Divider between task overview and members */}
           <span className="h-3.5 w-px bg-white/15 shrink-0 hidden sm:block" />
 
           {/* ──────────────────────────────────────────────────────────── */}
@@ -580,7 +608,10 @@ export default function DynamicHeader({
                 setOrgDropdownOpen(false)
                 setAssuranceOpen(false)
               }}
-              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group select-none"
+              aria-haspopup="dialog"
+              aria-expanded={membersOpen}
+              aria-label="View active workspace members"
+              className="flex items-center gap-2 px-2.5 py-1 rounded-full hover:bg-white/10 transition-all cursor-pointer group select-none active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400"
               title="Click to view active organization members & invite team"
             >
               {/* Member Avatar Stack */}
@@ -608,7 +639,7 @@ export default function DynamicHeader({
 
             {/* Members Presence Popover */}
             {membersOpen && (
-              <div className="absolute right-0 sm:left-1/2 sm:-translate-x-1/2 mt-3 w-80 bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 mt-3 w-[min(calc(100vw-2rem),20rem)] sm:w-80 max-w-[calc(100vw-2rem)] bg-[#111318] text-white rounded-3xl border border-white/15 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
                 
                 <div className="flex items-center justify-between px-3 py-2 border-b border-white/10 mb-2">
                   <div className="flex items-center gap-2">
@@ -676,6 +707,8 @@ export default function DynamicHeader({
               </div>
             )}
           </div>
+            </>
+          )}
 
           {/* Divider between Members and User */}
           <span className="h-3.5 w-px bg-white/15 shrink-0 hidden lg:block" />
@@ -705,7 +738,7 @@ export default function DynamicHeader({
         {/* ════════════════════════════════════════════════════════════════ */}
         {/* GLOBAL ACTIONS: NOTIFICATIONS, SEARCH & NEW TASK                */}
         {/* ════════════════════════════════════════════════════════════════ */}
-        <div className="flex items-center gap-2.5 justify-end">
+        <div className="flex w-full flex-wrap items-center gap-2 justify-start sm:justify-end lg:w-auto">
           
           {/* Notifications & Requests Dropdown */}
           <div className="relative" ref={notifRef}>
@@ -718,7 +751,10 @@ export default function DynamicHeader({
                   fetchPendingJoinRequests()
                 }
               }}
-              className="relative flex items-center justify-center w-9 h-9 rounded-2xl bg-white border border-stone-200/80 text-stone-600 hover:text-stone-900 hover:border-stone-300 shadow-2xs transition-all cursor-pointer group"
+              aria-haspopup="dialog"
+              aria-expanded={notifOpen}
+              aria-label={`Notifications and requests${totalBadges > 0 ? `, ${totalBadges} unread` : ''}`}
+              className="relative flex items-center justify-center w-9 h-9 rounded-2xl bg-white border border-stone-200/80 text-stone-600 hover:text-stone-900 hover:border-stone-300 shadow-2xs transition-all cursor-pointer group active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               title="Notifications & Join Requests"
             >
               <IconlyBell size={18} hasUnread={false} />
@@ -730,7 +766,7 @@ export default function DynamicHeader({
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-3xl border border-stone-200 shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute right-0 mt-2 w-[min(calc(100vw-2rem),24rem)] max-w-[calc(100vw-2rem)] bg-white rounded-3xl border border-stone-200 shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-3 border-b border-stone-100">
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-stone-900">Notifications</h3>
@@ -855,27 +891,29 @@ export default function DynamicHeader({
           </div>
 
           {/* Quick Search Trigger */}
-          <button
+          {activeOrg && <button
             type="button"
             onClick={onOpenSearch}
-            className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white border border-stone-200/80 text-stone-500 hover:text-stone-900 hover:border-stone-300 shadow-2xs transition-all cursor-pointer text-xs font-medium group"
+            aria-label="Search workspace (Command K)"
+            className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl bg-white border border-stone-200/80 text-stone-500 hover:text-stone-900 hover:border-stone-300 shadow-2xs transition-all cursor-pointer text-xs font-medium group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
           >
-            <IconlySearch size={15} className="text-stone-400 group-hover:text-stone-700 transition-colors" />
+            <IconlySearch size={15} className="text-stone-400 group-hover:text-stone-700 transition-colors" aria-hidden="true" />
             <span className="hidden sm:inline">Search workspace...</span>
             <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono font-bold text-stone-500 bg-stone-100/90 rounded-md border border-stone-200/80 shadow-2xs">
               ⌘K
             </kbd>
-          </button>
+          </button>}
 
           {/* New Task Button */}
-          <button
+          {activeOrg && <button
             type="button"
             onClick={onOpenNewTask}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] text-white hover:bg-stone-900 font-semibold text-xs shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-98 group"
+            aria-label="Create new task"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#111318] text-white hover:bg-stone-900 font-semibold text-xs shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400 group"
           >
-            <IconlyPlus size={15} primaryColor="#a3e635" />
+            <IconlyPlus size={15} primaryColor="#a3e635" aria-hidden="true" />
             <span>New Task</span>
-          </button>
+          </button>}
         </div>
       </div>
 

@@ -3,19 +3,14 @@
 import { useState, useEffect } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import {
-  HomeIcon, GridIcon, BarChartIcon, UsersIcon, MessageIcon,
-  CreditCardIcon, SettingsIcon, BellIcon, SearchIcon, ChevronDownIcon,
-  ChevronRightIcon, ZapIcon, FolderIcon, CalendarIcon, PlusIcon,
-  SparklesIcon, BuildingIcon,
   IconlyHome, IconlyBuilding, IconlyTasks, IconlyCalendar, IconlyActivity,
-  IconlyMembers, IconlyChat, IconlySettings, IconlySearch,
-  IconlyPlus
+  IconlyMembers, IconlyChat, IconlySettings
 } from './Icons'
 import toast from 'react-hot-toast'
 import CommandPalette from './CommandPalette'
 import { useAuth } from '@/context/AuthContext'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
-import OrgSwitcher from './OrgSwitcher'
+import { useOrg } from '@/context/OrgContext'
 
 const CollapseIcon = ({ collapsed }) => (
   <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ transform: collapsed ? 'rotate(180deg)' : 'none', transition: 'transform 0.25s ease' }}>
@@ -46,32 +41,18 @@ const navItems = [
   { id: 'settings', label: 'Settings', href: '/settings', Icon: IconlySettings },
 ]
 
-const spaces = [
-  { id: 'pub', name: 'Publications', color: '#f43f5e', expanded: false, sub: ['Dribbble Shots', 'Behance Case Study', 'Articles'] },
-  { id: 'comm', name: 'Commercial', color: '#8b5cf6', expanded: false, sub: ['Client Portals', 'Pitch Decks'] },
-  { id: 'int', name: 'Design Internal', color: '#10b981', expanded: true, sub: ['Design System 2.0', 'Brand Assets'] },
-]
-
 export default function Sidebar() {
   const router = useRouter()
   const pathname = usePathname()
-  const { logout } = useAuth()
+  const { logout, isDemoMode } = useAuth()
   const { fullName, initials, user } = useCurrentUser()
+  const { activeOrg } = useOrg()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [spaceList, setSpaceList] = useState(spaces)
-  const [selectedSpace, setSelectedSpace] = useState('Publications')
-
-  const dynamicLiveMembers = user ? [
-    {
-      name: fullName || user.email?.split('@')[0] || 'User',
-      initials: initials || 'U',
-      color: '#8b5cf6',
-      time: 'Online',
-      online: true
-    }
-  ] : []
+  const visibleNavItems = activeOrg
+    ? navItems
+    : navItems.filter(item => ['dashboard', 'organization', 'settings'].includes(item.id))
 
   // Global shortcut (Cmd+K / Ctrl+K) listener
   useEffect(() => {
@@ -85,70 +66,90 @@ export default function Sidebar() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      window.removeEventListener('keydown', handleEscape)
+      document.body.style.overflow = previousOverflow
+    }
+  }, [mobileOpen])
+
   const handleNavClick = (href) => {
     router.push(href)
     setMobileOpen(false)
   }
 
-  const toggleSpaceExpand = (id) => {
-    setSpaceList(prev => prev.map(s => s.id === id ? { ...s, expanded: !s.expanded } : s))
-  }
-
   const sidebarWidth = collapsed ? 'w-[76px]' : 'w-[260px]'
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#FAF8F5] border-r border-stone-200/80 select-none">
+    <div className="flex flex-col h-full bg-[#FAF8F5] border-r border-stone-200/80">
       {/* ── Brand Header ── */}
       <div className="p-4 border-b border-stone-200/60 flex items-center justify-between">
         {!collapsed ? (
-          <div
+          <button
+            type="button"
             onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-3 cursor-pointer group"
+            aria-label="Go to overview"
+            className="flex items-center gap-3 cursor-pointer group text-left"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-stone-900 text-white shadow-sm group-hover:scale-105 transition-transform">
               <span className="font-serif-italic text-lg leading-none">M</span>
             </div>
             <div>
               <div className="text-[15px] font-extrabold tracking-tight text-stone-900 leading-none">
-                Meridian <span className="font-serif-italic font-normal text-stone-500">Clarity</span> <span className="text-[9px] font-sans font-bold px-1.5 py-0.5 rounded-full bg-lime-200 text-lime-900 ml-1">PRO</span>
+                Meridian <span className="font-serif-italic font-normal text-stone-500">Clarity</span>{isDemoMode && <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 align-middle text-[8px] font-extrabold uppercase tracking-wide text-violet-700">Preview</span>}
               </div>
-              <div className="text-[11px] text-stone-400 font-medium mt-0.5">Workspace System</div>
+              <div className="text-[11px] text-stone-400 font-medium mt-0.5">Project management</div>
             </div>
-          </div>
+          </button>
         ) : (
-          <div
+          <button
+            type="button"
             onClick={() => router.push('/dashboard')}
+            aria-label="Go to overview"
             className="w-9 h-9 mx-auto rounded-xl bg-[#111318] text-white flex items-center justify-center shadow-xs cursor-pointer hover:scale-105 transition-transform"
           >
-            <ZapIcon size={16} strokeWidth={2.5} className="text-lime-400" />
-          </div>
+            <span aria-hidden="true" className="font-serif-italic text-lg leading-none">M</span>
+          </button>
         )}
 
         {/* Desktop Collapse Toggle */}
         <button
+          type="button"
           onClick={() => setCollapsed(!collapsed)}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
           className="hidden lg:flex p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-200/50 transition-colors cursor-pointer"
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           <CollapseIcon collapsed={collapsed} />
         </button>
       </div>
 
       {/* ── Main Navigation List ── */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-stone-400 px-3 py-1">
-          {!collapsed ? 'Main Menu' : '•••'}
+      <nav aria-label={activeOrg ? 'Main menu' : 'Get started'} className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+        <div aria-hidden="true" className="text-[10px] font-bold uppercase tracking-wider text-stone-400 px-3 py-1">
+          {!collapsed ? (activeOrg ? 'Main Menu' : 'Get started') : '•••'}
         </div>
 
-        {navItems.map(item => {
+        {visibleNavItems.map(item => {
           const active = pathname.toLowerCase() === item.href.toLowerCase() || (item.href === '/dashboard' && pathname === '/')
           const ItemIcon = item.Icon
 
           return (
             <button
+              type="button"
               key={item.id}
+              aria-current={active ? 'page' : undefined}
               onClick={() => handleNavClick(item.href)}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer group ${active
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${active
                 ? 'bg-[#111318] text-white shadow-sm'
                 : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
                 } ${collapsed ? 'justify-center px-0' : 'justify-between'}`}
@@ -156,7 +157,7 @@ export default function Sidebar() {
             >
               <div className="flex items-center gap-2.5">
                 <span className={active ? 'text-lime-400' : 'text-stone-500 group-hover:text-stone-900 transition-colors'}>
-                  <ItemIcon size={18} active={active} />
+                  <ItemIcon size={18} active={active} aria-hidden="true" />
                 </span>
                 {!collapsed && <span>{item.label}</span>}
               </div>
@@ -171,160 +172,53 @@ export default function Sidebar() {
           )
         })}
 
-        {/* ── Collapsible Spaces / Projects Tree ── */}
-        {!collapsed && (
-          <div className="pt-4">
-            <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-              <span>Spaces</span>
-              <button
-                onClick={() => toast.success('New Project Space creation dialog')}
-                className="hover:text-stone-800 p-1 rounded hover:bg-stone-200 transition-colors group cursor-pointer"
-                title="Add new space"
-              >
-                <IconlyPlus size={13} className="text-stone-400 group-hover:text-stone-800 transition-colors" />
-              </button>
-            </div>
-
-            <div className="mt-1 space-y-1">
-              {spaceList.map(s => (
-                <div key={s.id}>
-                  <div
-                    onClick={() => {
-                      setSelectedSpace(s.name)
-                      router.push('/kanban')
-                    }}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-colors ${selectedSpace === s.name
-                      ? 'bg-rose-50 text-rose-800 font-semibold'
-                      : 'text-stone-600 hover:bg-stone-200/50 hover:text-stone-900'
-                      }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                      <span className="truncate">{s.name}</span>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggleSpaceExpand(s.id)
-                        }}
-                        className="text-stone-400 hover:text-stone-700 p-0.5"
-                      >
-                        <ChevronRightIcon size={12} className={`transition-transform ${s.expanded ? 'rotate-90' : ''}`} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Sub-branches */}
-                  {s.expanded && (
-                    <div className="ml-5 pl-2 border-l border-stone-200 my-1 space-y-1">
-                      {s.sub.map(subItem => (
-                        <div
-                          key={subItem}
-                          onClick={() => {
-                            toast.success(`Filtered to ${subItem}`)
-                            router.push('/kanban')
-                          }}
-                          className="text-[11px] text-stone-500 hover:text-stone-900 py-1 px-2 rounded-md hover:bg-stone-200/50 cursor-pointer transition-colors"
-                        >
-                          {subItem}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ── Live Members with Tracked Time ── */}
-        {!collapsed && (
-          <div className="pt-4">
-            <div className="flex items-center justify-between px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-              <span>Presence</span>
-              <button
-                onClick={() => router.push('/team')}
-                className="hover:text-stone-800 p-1 rounded hover:bg-stone-200 transition-colors group cursor-pointer"
-              >
-                <IconlyPlus size={13} className="text-stone-400 group-hover:text-stone-800 transition-colors" />
-              </button>
-            </div>
-
-            <div className="mt-1 space-y-1">
-              {dynamicLiveMembers.map(m => (
-                <div
-                  key={m.name}
-                  onClick={() => router.push('/team')}
-                  className="flex items-center justify-between px-3 py-1.5 rounded-xl hover:bg-stone-200/50 cursor-pointer transition-colors group"
-                >
-                  <div className="flex items-center gap-2">
-                    <div className="relative">
-                      <div
-                        className="w-5 h-5 rounded-full text-[9px] font-bold text-white flex items-center justify-center"
-                        style={{ backgroundColor: m.color }}
-                      >
-                        {m.initials}
-                      </div>
-                      {m.online && (
-                        <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
-                      )}
-                    </div>
-                    <span className="text-xs font-medium text-stone-700 group-hover:text-stone-900 truncate">
-                      {m.name}
-                    </span>
-                  </div>
-
-                  <span className="text-[10px] font-sans text-stone-400 group-hover:text-stone-600">
-                    {m.time}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      </nav>
 
       {/* ── User Footer & Logout ── */}
       <div className="p-3 border-t border-stone-200/60 bg-white/60">
         {!collapsed ? (
           <div className="flex items-center justify-between">
-            <div
+            <button
+              type="button"
               onClick={() => router.push('/profile')}
-              className="flex items-center gap-2.5 cursor-pointer group"
+              aria-label="Open profile"
+              className="flex items-center gap-2.5 cursor-pointer group text-left"
             >
               <div className="w-8 h-8 rounded-full bg-violet-600 text-white text-xs font-bold flex items-center justify-center shadow-xs">
-                {initials || 'AJ'}
+                {initials || 'U'}
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-stone-800 leading-tight group-hover:text-violet-600 transition-colors truncate">
                   {fullName || 'My Account'}
                 </div>
-                <div className="text-[10px] text-stone-400 font-sans truncate">{user?.email || 'alex@meridian.io'}</div>
+                <div className="text-[10px] text-stone-400 font-sans truncate">{user?.email || 'Account'}</div>
               </div>
-            </div>
+            </button>
 
             <button
+              type="button"
               onClick={() => {
                 logout()
                 toast.success('Signed out successfully')
               }}
-              className="p-1.5 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-              title="Log out"
+              aria-label="Sign out"
+              className="p-1.5 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              title="Sign out"
             >
-              <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" />
               </svg>
             </button>
           </div>
         ) : (
-          <div
+          <button
+            type="button"
             onClick={() => router.push('/profile')}
+            aria-label="Open profile"
             className="w-8 h-8 mx-auto rounded-full bg-violet-600 text-white text-xs font-bold flex items-center justify-center shadow-xs cursor-pointer hover:scale-105 transition-transform"
           >
-            {initials?.[0] || 'A'}
-          </div>
+            {initials?.[0] || 'U'}
+          </button>
         )}
       </div>
     </div>
@@ -333,11 +227,14 @@ export default function Sidebar() {
   return (
     <>
       {/* ── Mobile Top Bar (< lg) ── */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-4 py-3 bg-[#FAF8F5]/90 backdrop-blur-md border-b border-stone-200 shadow-xs">
+      <div className="lg:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-3 sm:px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200 shadow-xs">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-navigation"
             className="p-2 rounded-xl bg-white border border-stone-200 text-stone-700 shadow-2xs cursor-pointer"
           >
             <MenuIcon size={18} />
@@ -347,17 +244,11 @@ export default function Sidebar() {
               <span className="font-serif-italic text-sm leading-none">M</span>
             </div>
             <span className="font-extrabold text-base text-stone-900 tracking-tight">
-              Meridian <span className="font-serif-italic font-normal text-stone-500">Clarity</span>
+              Meridian <span className="hidden font-serif-italic font-normal text-stone-500 sm:inline">Clarity</span>{isDemoMode && <span className="ml-1.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-violet-700">Preview</span>}
             </span>
           </div>
         </div>
 
-        <button
-          onClick={() => setSearchOpen(true)}
-          className="p-2 rounded-xl bg-white border border-stone-200 text-stone-600 shadow-2xs cursor-pointer group"
-        >
-          <IconlySearch size={16} />
-        </button>
       </div>
 
       {/* ── Mobile Slide-Over Drawer ── */}
@@ -367,10 +258,12 @@ export default function Sidebar() {
             className="fixed inset-0 bg-stone-900/40 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#FAF8F5] shadow-2xl">
-            <div className="absolute top-3 right-3">
+          <div id="mobile-navigation" role="dialog" aria-modal="true" aria-label="Main navigation" className="relative flex-1 flex flex-col max-w-sm w-full bg-[#FAF8F5] shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3">
               <button
+                type="button"
                 onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation"
                 className="p-2 rounded-xl text-stone-500 hover:bg-stone-200 cursor-pointer"
               >
                 <CloseIcon size={18} />

@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
+import WorkspaceSetupPage from '@/components/WorkspaceSetupPage'
 import MetricCard from '@/components/MetricCard'
 import TaskDetailDrawer from '@/components/TaskDetailDrawer'
 import {
@@ -425,9 +426,14 @@ function WeeklyVelocityChart({ buckets = [], activePoints = 16, completionRate =
             return (
               <div
                 key={b.label}
+                tabIndex={0}
+                role="graphics-symbol"
+                aria-label={`${b.label}: ${b.val} pts`}
+                onFocus={() => setHoveredIdx(i)}
+                onBlur={() => setHoveredIdx(null)}
                 onMouseEnter={() => setHoveredIdx(i)}
                 onMouseLeave={() => setHoveredIdx(null)}
-                className="group relative flex-1 h-full flex flex-col justify-end items-center cursor-pointer select-none"
+                className="group relative flex-1 h-full flex flex-col justify-end items-center cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 rounded-xl"
               >
                 {/* Floating Tooltip Pill on Hover */}
                 <div
@@ -872,12 +878,14 @@ export default function AnalyticsPage() {
     }
   }, [windowTasks, timeRange])
 
+  if (!activeOrg) return <WorkspaceSetupPage />
+
   return (
     <ProtectedRoute>
       <div className="flex min-h-screen w-full bg-[#FAF8F5]">
         <Sidebar />
 
-        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-16 lg:pt-6">
+        <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto pt-[calc(4rem+env(safe-area-inset-top))] lg:pt-6">
           <DynamicHeader
             onOpenNewTask={() => toast.success("Opening new task modal")}
             onOpenSearch={() => {
@@ -908,13 +916,14 @@ export default function AnalyticsPage() {
               <button
                 type="button"
                 onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-white border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 shadow-2xs transition-all cursor-pointer"
+                aria-label="Export activity data to CSV"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-white border border-stone-200 text-xs font-bold text-stone-700 hover:bg-stone-50 shadow-2xs transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               >
-                <DownloadIcon size={13} />
+                <DownloadIcon size={13} aria-hidden="true" />
                 <span>Export CSV</span>
               </button>
 
-              <div className="inline-flex rounded-full bg-stone-200/70 p-1">
+              <div role="tablist" aria-label="Activity time range" className="inline-flex rounded-full bg-stone-200/70 p-1">
                 {[
                   ["7d", "7 days"],
                   ["30d", "30 days"],
@@ -923,8 +932,11 @@ export default function AnalyticsPage() {
                   <button
                     key={val}
                     type="button"
+                    role="tab"
+                    id={`tab-range-${val}`}
+                    aria-selected={timeRange === val}
                     onClick={() => setTimeRange(val)}
-                    className={`rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer ${
+                    className={`rounded-full px-3 py-1 text-xs font-bold transition-all cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2 ${
                       timeRange === val
                         ? "bg-[#111318] text-white shadow-xs"
                         : "text-stone-600 hover:text-stone-900"

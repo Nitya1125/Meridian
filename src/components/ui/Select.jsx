@@ -25,6 +25,9 @@ export const Select = React.forwardRef(function Select(
 ) {
   const generatedId = React.useId();
   const inputId = id || generatedId;
+  const errorId = `${inputId}-error`;
+  const hintId = `${inputId}-hint`;
+  const describedBy = error ? errorId : hint ? hintId : undefined;
 
   const sizeClasses = {
     sm: 'h-8 px-2.5 text-[12.5px] rounded-lg',
@@ -40,7 +43,7 @@ export const Select = React.forwardRef(function Select(
           className="block font-sans text-[12.5px] font-semibold text-stone-700 mb-1.5"
         >
           {label}
-          {required && <span className="text-rose-500 ml-1">*</span>}
+          {required && <span aria-hidden="true" className="text-rose-500 ml-1">*</span>}
         </label>
       )}
 
@@ -49,6 +52,10 @@ export const Select = React.forwardRef(function Select(
           ref={ref}
           id={inputId}
           disabled={disabled}
+          required={required}
+          aria-required={required ? 'true' : undefined}
+          aria-invalid={Boolean(error)}
+          aria-describedby={describedBy}
           className={`
             w-full font-sans bg-white border text-stone-900 pr-9 appearance-none cursor-pointer
             transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)]
@@ -56,7 +63,7 @@ export const Select = React.forwardRef(function Select(
             ${
               error
                 ? 'border-rose-400 focus:border-rose-500 focus:ring-3 focus:ring-rose-500/20'
-                : 'border-stone-200/90 hover:border-stone-300 focus:border-indigo-600 focus:ring-3 focus:ring-indigo-600/15'
+                : 'border-stone-200/90 hover:border-stone-300 focus:border-stone-900 focus:ring-3 focus:ring-stone-900/10'
             }
             ${sizeClasses[size] || sizeClasses.md}
             ${disabled ? 'bg-stone-50 text-stone-400 cursor-not-allowed border-stone-200' : ''}
@@ -75,7 +82,7 @@ export const Select = React.forwardRef(function Select(
           )}
         </select>
 
-        <div className="absolute right-3 pointer-events-none text-stone-400">
+        <div aria-hidden="true" className="absolute right-3 pointer-events-none text-stone-400">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
           </svg>
@@ -83,9 +90,9 @@ export const Select = React.forwardRef(function Select(
       </div>
 
       {error ? (
-        <p className="mt-1 font-sans text-[11.5px] font-medium text-rose-600">{error}</p>
+        <p id={errorId} role="alert" className="mt-1 font-sans text-[11.5px] font-medium text-rose-600">{error}</p>
       ) : hint ? (
-        <p className="mt-1 font-sans text-[11.5px] text-stone-500">{hint}</p>
+        <p id={hintId} className="mt-1 font-sans text-[11.5px] text-stone-500">{hint}</p>
       ) : null}
     </div>
   );

@@ -27,13 +27,16 @@ export default function JoinOrgModal() {
   const handleDigitChange = (index, val) => {
     setErrorMsg('')
     if (val.length > 1) {
-      const pasted = val.replace(/\D/g, '').slice(0, 6)
-      if (pasted.length === 6) {
-        const next = pasted.split('')
-        setDigits(next)
-        inputRefs[5].current?.focus()
-        return
-      }
+      const pasted = val.replace(/\D/g, '').slice(0, 6 - index)
+      if (!pasted) return
+
+      const next = [...digits]
+      pasted.split('').forEach((digit, offset) => {
+        next[index + offset] = digit
+      })
+      setDigits(next)
+      inputRefs[Math.min(index + pasted.length, 5)].current?.focus()
+      return
     }
     const char = val.slice(-1)
     if (char && !/^\d$/.test(char)) return
@@ -58,7 +61,7 @@ export default function JoinOrgModal() {
     if (verifying) return
     const fullCode = digits.join('')
     if (fullCode.length < 6) {
-      setErrorMsg('Please enter all 6 digits of the organization code.')
+      setErrorMsg('Please enter all 6 digits of the workspace code.')
       return
     }
 
@@ -70,7 +73,7 @@ export default function JoinOrgModal() {
       if (res && res.success && res.organization) {
         setOrgFound(res.organization)
       } else {
-        setErrorMsg(res?.message || 'Invalid organization code. Please check and try again.')
+        setErrorMsg(res?.message || 'Invalid workspace code. Please check and try again.')
       }
     } catch (err) {
       setErrorMsg(err?.message || 'Verification failed. Please try again.')
@@ -87,7 +90,7 @@ export default function JoinOrgModal() {
     try {
       const res = await joinOrganization(orgFound.id)
       if (res && res.success) {
-        setSuccessMessage(res.message || 'Request has been sent to organization admin')
+        setSuccessMessage(res.message || 'Request has been sent to the workspace admin')
         setRequestSent(true)
         toast.success(res.message || 'Join request sent successfully!')
       } else {
@@ -113,7 +116,12 @@ export default function JoinOrgModal() {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="fixed inset-0" onClick={handleClose} />
 
-      <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-stone-200 z-10">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="join-workspace-title"
+        className="relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto bg-white rounded-3xl p-4 sm:p-8 shadow-2xl border border-stone-200 z-10"
+      >
 
         {/* ── Step 1: Enter Code ────────────────────────────────── */}
         {!orgFound && !requestSent && (
@@ -123,7 +131,7 @@ export default function JoinOrgModal() {
                 <BuildingIcon size={22} strokeWidth={2} />
               </div>
               <div>
-                <h2 className="text-[20px] font-extrabold tracking-tight text-stone-900 leading-tight">
+                <h2 id="join-workspace-title" className="text-[20px] font-extrabold tracking-tight text-stone-900 leading-tight">
                   Join <span className="font-serif-italic font-normal text-violet-700">workspace</span>
                 </h2>
                 <p className="text-xs text-stone-500 font-medium">Enter your 6-digit code to connect with your team</p>
@@ -131,11 +139,11 @@ export default function JoinOrgModal() {
             </div>
 
             <form onSubmit={handleVerify} className="space-y-6">
-              <div>
-                <label className="block text-xs font-bold text-stone-700 mb-3 text-center">
-                  Enter the 6-digit organization code
-                </label>
-                <div className="flex items-center justify-center gap-2 sm:gap-3">
+              <fieldset className="min-w-0">
+                <legend id="join-code-label" className="block w-full text-xs font-bold text-stone-700 mb-3 text-center">
+                  Enter the 6-digit workspace code
+                </legend>
+                <div className="flex items-center justify-center gap-2">
                   {digits.map((digit, idx) => (
                     <input
                       key={idx}
@@ -143,10 +151,14 @@ export default function JoinOrgModal() {
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
+                      autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                      aria-label={`Digit ${idx + 1} of the 6-digit workspace code`}
+                      aria-describedby={errorMsg ? 'join-code-label join-code-error' : 'join-code-label'}
+                      aria-invalid={Boolean(errorMsg)}
                       value={digit}
                       onChange={(e) => handleDigitChange(idx, e.target.value)}
                       onKeyDown={(e) => handleKeyDown(idx, e)}
-                      className={`w-11 h-13 sm:w-12 sm:h-14 text-center font-mono text-xl sm:text-2xl font-black rounded-2xl border outline-none transition-all ${
+                      className={`w-9 h-11 sm:w-12 sm:h-14 text-center font-mono text-xl sm:text-2xl font-black rounded-2xl border outline-none transition-all ${
                         errorMsg
                           ? 'border-rose-400 bg-rose-50/50 text-rose-900 ring-2 ring-rose-200'
                           : digit
@@ -157,16 +169,16 @@ export default function JoinOrgModal() {
                   ))}
                 </div>
                 {errorMsg && (
-                  <div className="mt-3 text-center text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                  <div id="join-code-error" role="alert" className="mt-3 text-center text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 p-2.5 rounded-xl flex items-center justify-center gap-1.5">
                     <AlertTriangleIcon size={14} />
                     <span>{errorMsg}</span>
                   </div>
                 )}
-              </div>
+              </fieldset>
 
               {verifying && (
                 <div className="pt-3 animate-in fade-in duration-200">
-                  <StripedLoader color="sky" size="md" label="Verifying security code with organization..." />
+                  <StripedLoader color="sky" size="md" label="Verifying workspace invite code..." />
                 </div>
               )}
 
@@ -174,14 +186,14 @@ export default function JoinOrgModal() {
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-5 py-2.5 rounded-2xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-colors cursor-pointer"
+                  className="min-h-11 px-5 py-2.5 rounded-2xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={verifying || digits.join('').length < 6}
-                  className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-stone-900 text-xs font-bold text-white shadow-md transition-all cursor-pointer disabled:opacity-50"
+                  className="flex min-h-11 items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-stone-900 text-xs font-bold text-white shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
                   {verifying ? (
                     <>
@@ -207,8 +219,8 @@ export default function JoinOrgModal() {
               </span>
             </div>
 
-            <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-1">
-              Organization <em className="italic font-serif font-normal text-stone-800">Found</em>
+            <h2 id="join-workspace-title" className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-1">
+              Workspace <em className="italic font-serif font-normal text-stone-800">Found</em>
             </h2>
             <p className="text-xs text-stone-500 font-medium mb-6">Review the details before sending your request</p>
 
@@ -222,20 +234,20 @@ export default function JoinOrgModal() {
               )}
               <div className="flex items-center gap-2 text-xs font-mono text-stone-500 bg-white p-2.5 rounded-xl border border-stone-200/60">
                 <ShieldIcon size={14} className="text-lime-600" />
-                <span>Requires organization leader approval</span>
+                <span>Requires workspace admin approval</span>
               </div>
             </div>
 
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-5 flex items-start gap-2.5">
               <span className="text-amber-500 text-sm mt-0.5">⏳</span>
               <p className="text-xs text-amber-800 font-medium leading-relaxed">
-                After sending your request, it will remain <strong>Pending</strong> until the organization leader accepts it.
+                After sending your request, it will remain <strong>Pending</strong> until a workspace admin approves it.
               </p>
             </div>
 
             {submitting && (
               <div className="mb-3 animate-in fade-in duration-200">
-                <StripedLoader color="purple" size="md" label="Sending join request to organization admin..." />
+                <StripedLoader color="purple" size="md" label="Sending join request to workspace admin..." />
               </div>
             )}
 
@@ -271,11 +283,11 @@ export default function JoinOrgModal() {
               <CheckIcon size={30} strokeWidth={2.5} />
             </div>
 
-            <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
+            <h2 id="join-workspace-title" className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-2">
               Request <em className="italic font-serif font-normal text-stone-800">Sent!</em>
             </h2>
             <p className="text-xs text-stone-600 font-medium mb-2 max-w-sm mx-auto">
-              {successMessage || 'Your join request has been sent to the organization admin.'}
+              {successMessage || 'Your join request has been sent to the workspace admin.'}
             </p>
             <p className="text-xs text-stone-400 font-medium mb-7 max-w-sm mx-auto">
               You will be notified once your access is approved.

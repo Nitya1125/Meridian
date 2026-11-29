@@ -16,6 +16,9 @@ export function Modal({
   size = 'md', // 'sm' | 'md' | 'lg' | 'xl'
   className = '',
 }) {
+  const titleId = React.useId();
+  const descId = React.useId();
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) {
@@ -42,10 +45,17 @@ export function Modal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+      aria-describedby={description ? descId : undefined}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+    >
       {/* Backdrop */}
       <div
         onClick={onClose}
+        aria-hidden="true"
         className="fixed inset-0 bg-[#0F1117]/60 backdrop-blur-md transition-opacity duration-200 animate-in fade-in"
       />
 
@@ -65,12 +75,12 @@ export function Modal({
           <div className="px-6 pt-6 pb-4 border-b border-stone-100 flex items-start justify-between">
             <div>
               {title && (
-                <h3 className="font-sans text-[18px] font-bold text-stone-900 tracking-tight">
+                <h3 id={titleId} className="font-sans text-[18px] font-bold text-stone-900 tracking-tight">
                   {title}
                 </h3>
               )}
               {description && (
-                <p className="font-sans text-[13px] text-stone-500 mt-1">
+                <p id={descId} className="font-sans text-[13px] text-stone-500 mt-1">
                   {description}
                 </p>
               )}
@@ -78,9 +88,10 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              className="text-stone-400 hover:text-stone-700 p-1.5 rounded-lg hover:bg-stone-100 transition-colors"
+              aria-label="Close modal"
+              className="text-stone-400 hover:text-stone-700 p-1.5 rounded-lg hover:bg-stone-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg aria-hidden="true" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>

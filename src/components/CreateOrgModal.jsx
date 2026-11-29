@@ -22,7 +22,7 @@ export default function CreateOrgModal() {
     e.preventDefault()
     if (loading) return
     if (!name.trim()) {
-      toast.error('Organization Name is required')
+      toast.error('Workspace name is required')
       return
     }
     if (!companyName.trim()) {
@@ -56,12 +56,12 @@ export default function CreateOrgModal() {
         }
         addRealOrg(newOrgData)
         setCreatedOrg(newOrgData)
-        toast.success(res.message || 'Organization created successfully!')
+        toast.success(res.message || 'Workspace created successfully!')
       } else {
-        toast.error(res?.message || 'Failed to create organization')
+        toast.error(res?.message || 'Failed to create workspace')
       }
     } catch (err) {
-      toast.error(err.message || 'An error occurred while creating organization')
+      toast.error(err.message || 'An error occurred while creating workspace')
     } finally {
       setLoading(false)
     }
@@ -92,7 +92,12 @@ export default function CreateOrgModal() {
         onClick={handleClose}
       />
 
-      <div className="relative w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-2xl border border-stone-200 z-10">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-workspace-title"
+        className="relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto bg-white rounded-3xl p-4 sm:p-8 shadow-2xl border border-stone-200 z-10"
+      >
         {!createdOrg ? (
           <>
             {/* Form Header */}
@@ -101,7 +106,7 @@ export default function CreateOrgModal() {
                 <BuildingIcon size={22} strokeWidth={2} />
               </div>
               <div>
-                <h2 className="text-[20px] font-extrabold tracking-tight text-stone-900 leading-tight">
+                <h2 id="create-workspace-title" className="text-[20px] font-extrabold tracking-tight text-stone-900 leading-tight">
                   Create <span className="font-serif-italic font-normal text-violet-700">workspace</span>
                 </h2>
                 <p className="text-xs text-stone-500 font-medium">Set up a new workspace for your company or team</p>
@@ -110,50 +115,54 @@ export default function CreateOrgModal() {
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                  Organization Name <span className="text-rose-500">*</span>
+                <label htmlFor="workspace-name" className="block text-sm font-bold text-stone-700 mb-1.5">
+                  Workspace name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  id="workspace-name"
                   required
                   placeholder="e.g. Acme Studio"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 text-xs font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans"
+                  className="w-full min-h-11 px-4 py-3 text-sm font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1.5">
-                  Company Name <span className="text-rose-500">*</span>
+                <label htmlFor="workspace-company-name" className="block text-sm font-bold text-stone-700 mb-1.5">
+                  Company or team name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
+                  id="workspace-company-name"
                   required
+                  autoComplete="organization"
                   placeholder="e.g. Acme Corp"
                   value={companyName}
                   onChange={e => setCompanyName(e.target.value)}
-                  className="w-full px-4 py-2.5 text-xs font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans"
+                  className="w-full min-h-11 px-4 py-3 text-sm font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-stone-700 mb-1.5">
+                <label htmlFor="workspace-description" className="block text-sm font-bold text-stone-700 mb-1.5">
                   Description <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={3}
+                  id="workspace-description"
                   required
                   placeholder="Briefly describe your team's project goals and scope..."
                   value={description}
                   onChange={e => setDescription(e.target.value)}
-                  className="w-full px-4 py-2.5 text-xs font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans resize-none"
+                  className="w-full min-h-24 px-4 py-3 text-sm font-medium bg-white rounded-2xl border border-stone-200 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-200 transition-all font-sans resize-none"
                 />
               </div>
 
               {loading && (
                 <div className="pt-3 animate-in fade-in duration-200">
-                  <StripedLoader color="green" size="md" label="Provisioning new workspace organization..." />
+                  <StripedLoader color="green" size="md" label="Setting up your workspace..." />
                 </div>
               )}
 
@@ -161,14 +170,14 @@ export default function CreateOrgModal() {
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="px-5 py-2.5 rounded-2xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-colors cursor-pointer"
+                  className="min-h-11 px-5 py-2.5 rounded-2xl border border-stone-200 text-xs font-bold text-stone-600 hover:bg-stone-50 transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-stone-900 text-xs font-bold text-white shadow-md transition-all cursor-pointer disabled:opacity-50"
+                  className="flex min-h-11 items-center gap-2 px-6 py-2.5 rounded-2xl bg-[#111318] hover:bg-stone-900 text-xs font-bold text-white shadow-md transition-all cursor-pointer disabled:opacity-50"
                 >
                   {loading ? (
                     <>
@@ -178,7 +187,7 @@ export default function CreateOrgModal() {
                   ) : (
                     <>
                       <PlusIcon size={14} strokeWidth={2.5} className="text-lime-400" />
-                      <span>Create Organization</span>
+                      <span>Create workspace</span>
                     </>
                   )}
                 </button>
@@ -192,17 +201,17 @@ export default function CreateOrgModal() {
               <CheckIcon size={28} strokeWidth={2.5} />
             </div>
 
-            <h2 className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-1">
-              Organization <em className="italic font-serif font-normal text-stone-800">Created Successfully</em>
+            <h2 id="create-workspace-title" className="text-2xl font-normal text-stone-950 font-serif tracking-tight mb-1">
+              Workspace <em className="italic font-serif font-normal text-stone-800">Created Successfully</em>
             </h2>
             <p className="text-xs text-stone-500 font-medium mb-6">
-              You are now set up as <span className="font-bold text-stone-900 bg-lime-100 text-lime-900 px-2 py-0.5 rounded-md">Owner / Leader</span> of <strong className="text-stone-900">{createdOrg.name}</strong>
+              You are now the owner of <strong className="text-stone-900">{createdOrg.name}</strong>.
             </p>
 
             {/* Invite Code Box */}
             <div className="bg-[#FAF8F5] border border-stone-200/80 rounded-2xl p-5 mb-6 text-left">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-stone-400 font-mono">Organization Invite Code</span>
+                <span className="text-[10px] uppercase font-bold tracking-wider text-stone-400 font-mono">Workspace invite code</span>
                 <span className="text-[11px] font-bold text-stone-600 bg-stone-200/60 px-2 py-0.5 rounded-md">6-Digit Code</span>
               </div>
 
@@ -230,7 +239,7 @@ export default function CreateOrgModal() {
               </div>
 
               <p className="text-[11px] text-stone-500 mt-3 leading-normal">
-                Share this code with people you want to invite to your organization. They can join instantly using the Join Organization option.
+                Share this code with people you want to invite to your workspace. They can join using the Join workspace option.
               </p>
             </div>
 

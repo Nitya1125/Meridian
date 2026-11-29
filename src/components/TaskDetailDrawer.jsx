@@ -2,21 +2,17 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import {
-  CheckIcon, ClockIcon, UsersIcon, TagIcon, PlusIcon,
-  SmileIcon, AttachIcon, SendIcon, TrashIcon, AlertIcon,
-  ShareIcon, CheckCircleIcon, TargetIcon, ZapIcon, SparklesIcon,
-  ThumbsUpIcon, HeartIcon, RocketIcon, BulbIcon, FlameIcon, CopyIcon
+  CheckIcon, ClockIcon, PlusIcon, SendIcon, TrashIcon, AlertIcon,
+  ShareIcon, CopyIcon
 } from './Icons'
-import { AlarmClock, MoonStar, Play, Pause, Clock, Lock, X, Zap } from 'lucide-react'
+import { AlarmClock, MoonStar, X } from 'lucide-react'
 import { PASTEL, taskHealth } from '@/Lib/meridianTheme'
 import { toast } from 'react-hot-toast'
-import { useCurrentUser } from '@/hooks/useCurrentUser'
 import { getMemberColor, getMemberInitials, getMemberFullName } from './CreateTaskModal'
 import {
   getSubtasks, addSubtask as apiAddSubtask, updateSubtask as apiUpdateSubtask, deleteSubtask as apiDeleteSubtask,
   getTaskComments, addTaskComment, editTaskComment, deleteTaskComment
 } from '@/Service/taskService'
-import { PARALLEL_TRACKS, getTaskTrack } from '@/Lib/parallelTracks'
 
 const ALL_STATUSES = [
   { id: 'TODO', label: 'To do', color: 'bg-stone-100 text-stone-700 border-stone-200' },
@@ -25,6 +21,19 @@ const ALL_STATUSES = [
   { id: 'DONE', label: 'Done', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
 ]
 
+const WORKFLOW_TRANSITIONS = {
+  TODO: [{ id: 'IN_PROGRESS', label: 'Start work' }],
+  IN_PROGRESS: [
+    { id: 'TODO', label: 'Return to To do' },
+    { id: 'REVIEW', label: 'Submit for review' }
+  ],
+  REVIEW: [
+    { id: 'IN_PROGRESS', label: 'Request changes' },
+    { id: 'DONE', label: 'Approve & complete' }
+  ],
+  DONE: [{ id: 'IN_PROGRESS', label: 'Reopen task' }]
+}
+
 const ALL_PRIORITIES = [
   { id: 'CRITICAL', label: 'Critical', active: 'bg-rose-500 text-white', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
   { id: 'HIGH', label: 'High', active: 'bg-amber-500 text-white', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -32,19 +41,14 @@ const ALL_PRIORITIES = [
   { id: 'LOW', label: 'Low', active: 'bg-stone-700 text-white', badge: 'bg-stone-100 text-stone-700 border-stone-200' }
 ]
 
-const REACTION_CONFIG = [
-  { id: 'thumbsUp', label: 'Agree', Icon: ThumbsUpIcon, color: 'text-sky-600' },
-  { id: 'heart', label: 'Love', Icon: HeartIcon, color: 'text-rose-500' },
-  { id: 'rocket', label: 'Launch', Icon: RocketIcon, color: 'text-violet-600' },
-  { id: 'bulb', label: 'Idea', Icon: BulbIcon, color: 'text-amber-500' },
-  { id: 'flame', label: 'Trending', Icon: FlameIcon, color: 'text-orange-500' }
-]
-
 const toDateInputString = (dateVal) => {
   if (!dateVal) return ''
+  const dateOnly = String(dateVal).match(/^(\d{4}-\d{2}-\d{2})/)
+  if (dateOnly) return dateOnly[1]
   try {
     const d = new Date(dateVal)
     if (isNaN(d.getTime())) return dateVal
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
     return d.toISOString().split('T')[0]
   } catch {
     return dateVal
@@ -52,7 +56,6 @@ const toDateInputString = (dateVal) => {
 }
 
 export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, onDeleteTask, members = [] }) {
-  const { fullName, initials } = useCurrentUser()
   const taskId = task?.task_id || task?.id
 
   const [title, setTitle] = useState(task?.title || '')
@@ -60,38 +63,12 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
   const [status, setStatus] = useState(task?.status || 'TODO')
   const [priority, setPriority] = useState(task?.priority || 'MEDIUM')
   const [due, setDue] = useState(toDateInputString(task?.due_date || task?.due))
-  const [tags, setTags] = useState(task?.tags || ['Design', 'Frontend'])
-  const [newTagInput, setNewTagInput] = useState('')
-  const [showTagInput, setShowTagInput] = useState(false)
-
   const [showAssigneePicker, setShowAssigneePicker] = useState(false)
-  const [taskTrack, setTaskTrack] = useState(() => getTaskTrack(task).id)
-  const [isParallel, setIsParallel] = useState(task?.is_parallel !== undefined ? Boolean(task.is_parallel) : true)
-  const [timing, setTiming] = useState(false)
-  const [elapsed, setElapsed] = useState(0)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
-
-  const handleTrackChange = async (trkId) => {
-    setTaskTrack(trkId)
-    const trkObj = PARALLEL_TRACKS.find(t => t.id === trkId)
-    await onUpdateTask?.({
-      task_id: taskId,
-      track_id: trkId,
-      track: trkObj?.shortName
-    })
-    toast.success(`Track updated to ${trkObj?.name || 'Parallel Track'}`)
-  }
-
-  const handleParallelToggle = async () => {
-    const nextVal = !isParallel
-    setIsParallel(nextVal)
-    await onUpdateTask?.({
-      task_id: taskId,
-      is_parallel: nextVal ? 1 : 0
-    })
-    toast.success(nextVal ? 'Task enabled for parallel execution' : 'Task marked as sequential dependent')
-  }
+  const [saveState, setSaveState] = useState('idle')
+  const saveSequenceRef = useRef(0)
+  const saveTimeoutRef = useRef(null)
 
   // ── Real subtask state ────────────────────────────────────────
   const [subtasks, setSubtasks] = useState([])
@@ -109,6 +86,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
 
   // Ref to track the current task_id for stale closure protection
   const currentTaskIdRef = useRef(taskId)
+  const wasOpenRef = useRef(false)
 
   // ── Fetch subtasks ────────────────────────────────────────────
   const fetchSubtasks = useCallback(async (tid) => {
@@ -155,13 +133,20 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
   useEffect(() => {
     if (task) {
       const tid = task.task_id || task.id
+      const isNewTask = String(currentTaskIdRef.current) !== String(tid)
+      const isOpening = open && !wasOpenRef.current
       currentTaskIdRef.current = tid
+      wasOpenRef.current = open
       setTitle(task.title || '')
       setDescription(task.description || '')
       setStatus(task.status || 'TODO')
       setPriority(task.priority || 'MEDIUM')
       setDue(toDateInputString(task.due_date || task.due))
-      setTags(task.tags || ['Design', 'Frontend'])
+      if (isNewTask || isOpening) {
+        setSaveState('idle')
+        saveSequenceRef.current += 1
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+      }
       setShowDeleteConfirm(false)
       setEditingCommentId(null)
       setEditingCommentText('')
@@ -176,13 +161,9 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
     }
   }, [task, open, fetchSubtasks, fetchComments])
 
-  useEffect(() => {
-    if (!timing) return
-    const t = setInterval(() => setElapsed((e) => e + 1), 1000)
-    return () => clearInterval(t)
-  }, [timing])
-
-  const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+  useEffect(() => () => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+  }, [])
 
   // Escape key to close
   useEffect(() => {
@@ -211,56 +192,96 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
   const currentAssignedId = task.assigned_to
   const assignedMember = members.find(m => String(m.id) === String(currentAssignedId))
 
+  const persistTaskChange = async (payload, rollback) => {
+    if (!onUpdateTask) return false
+
+    const requestId = ++saveSequenceRef.current
+    setSaveState('saving')
+    try {
+      const result = await onUpdateTask(payload)
+      if (result === false) {
+        rollback?.()
+        if (requestId === saveSequenceRef.current) setSaveState('error')
+        return false
+      }
+
+      if (requestId === saveSequenceRef.current) {
+        setSaveState('saved')
+        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+        saveTimeoutRef.current = setTimeout(() => {
+          if (requestId === saveSequenceRef.current) setSaveState('idle')
+        }, 1800)
+      }
+      return true
+    } catch {
+      rollback?.()
+      if (requestId === saveSequenceRef.current) setSaveState('error')
+      return false
+    }
+  }
+
   const handleTitleBlur = async () => {
     const trimmed = title.trim()
-    if (trimmed && trimmed !== task.title) {
-      await onUpdateTask?.({
+    if (!trimmed) {
+      setTitle(task.title || '')
+      setSaveState('idle')
+      return
+    }
+    if (trimmed === task.title) {
+      setSaveState('idle')
+      return
+    }
+    if (trimmed !== task.title) {
+      await persistTaskChange({
         task_id: taskId,
         title: trimmed
-      })
+      }, () => setTitle(task.title || ''))
     }
   }
 
   const handleDescriptionBlur = async () => {
     const trimmed = description.trim()
+    if (trimmed === (task.description || '')) {
+      setSaveState('idle')
+      return
+    }
     if (trimmed !== (task.description || '')) {
-      await onUpdateTask?.({
+      await persistTaskChange({
         task_id: taskId,
         description: trimmed
-      })
+      }, () => setDescription(task.description || ''))
     }
   }
 
   const handleStatusChange = async (newStatus) => {
+    if (newStatus === status) return
     setStatus(newStatus)
-    await onUpdateTask?.({
+    await persistTaskChange({
       task_id: taskId,
       status: newStatus
-    })
+    }, () => setStatus(task.status || 'TODO'))
   }
 
   const handlePriorityChange = async (newPriority) => {
     setPriority(newPriority)
-    await onUpdateTask?.({
+    await persistTaskChange({
       task_id: taskId,
       priority: newPriority
-    })
+    }, () => setPriority(task.priority || 'MEDIUM'))
   }
 
   const handleDueDateChange = async (e) => {
     const newDueDate = e.target.value
     setDue(newDueDate)
-    if (newDueDate) {
-      await onUpdateTask?.({
-        task_id: taskId,
-        due_date: newDueDate
-      })
-    }
+    await persistTaskChange({
+      task_id: taskId,
+      due_date: newDueDate || null
+    }, () => setDue(toDateInputString(task.due_date || task.due)))
   }
 
   const handleAssigneeSelect = async (memberId) => {
     setShowAssigneePicker(false)
-    await onUpdateTask?.({
+    await persistTaskChange({
       task_id: taskId,
       assign_to: Number(memberId)
     })
@@ -309,21 +330,6 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
     }
   }
 
-  const removeTag = (tagToRemove) => {
-    const updated = tags.filter(t => t !== tagToRemove)
-    setTags(updated)
-  }
-
-  const addTag = (e) => {
-    e.preventDefault()
-    if (!newTagInput.trim() || tags.includes(newTagInput.trim())) return
-    const updated = [...tags, newTagInput.trim()]
-    setTags(updated)
-    setNewTagInput('')
-    setShowTagInput(false)
-    toast.success('Tag added')
-  }
-
   // ── Comment handlers ──────────────────────────────────────────
   const handleSendComment = async (e) => {
     e.preventDefault()
@@ -370,17 +376,6 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
     }
   }
 
-  const toggleReaction = (commentId, reactionKey) => {
-    setComments(prev => prev.map(c => {
-      if ((c.comment_id || c.id) === commentId) {
-        const reactions = { ...(c.reactions || {}) }
-        reactions[reactionKey] = (reactions[reactionKey] || 0) + 1
-        return { ...c, reactions }
-      }
-      return c
-    }))
-  }
-
   const copyTaskId = () => {
     navigator.clipboard?.writeText(task.taskId || `TSK-${taskId}`)
     toast.success('Task ID copied to clipboard!')
@@ -407,7 +402,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
   const isAllCompleted = totalCount > 0 && completedCount === totalCount
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 md:p-8 overflow-y-auto">
+    <div className="fixed inset-0 z-[100] flex items-stretch justify-center p-0 overflow-y-auto sm:items-center sm:p-5 md:p-8">
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-stone-950/50 backdrop-blur-md transition-opacity animate-in fade-in duration-200"
@@ -416,14 +411,18 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
 
       {/* Centered Modal Window */}
       <div
-        className="relative w-full max-w-4xl max-h-[92vh] bg-[#FAF8F5] rounded-[32px] border border-stone-200/90 shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 z-10 my-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-title"
+        aria-describedby="task-description"
+        className="relative w-full h-[100dvh] max-w-4xl max-h-[100dvh] bg-[#FAF8F5] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] rounded-none border-0 shadow-2xl flex flex-col overflow-hidden animate-in fade-in duration-200 z-10 sm:my-auto sm:h-auto sm:max-h-[92vh] sm:rounded-[32px] sm:border sm:border-stone-200/90 sm:zoom-in-95"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── Top Header Navigation Bar ── */}
-        <div className="bg-white/80 backdrop-blur-sm border-b border-stone-200/80 px-6 py-3.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="bg-white/90 backdrop-blur-sm border-b border-stone-200/80 px-4 py-3 sm:px-6 sm:py-3.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
             {/* Breadcrumb Info */}
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold text-stone-400">
+            <div className="hidden items-center gap-1.5 text-[11px] font-mono font-bold text-stone-400 sm:flex">
               <span>Meridian</span>
               <span>/</span>
               <span className="text-stone-600">Tasks</span>
@@ -431,39 +430,55 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
 
             {/* Task ID chip with CopyIcon */}
             <button
+              type="button"
               onClick={copyTaskId}
-              className="font-mono text-xs font-bold text-stone-700 bg-stone-100 hover:bg-stone-200/80 px-2.5 py-1 rounded-xl border border-stone-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+              aria-label={`Copy task ID ${task.taskId || `TSK-${taskId}`}`}
+              className="flex max-w-[42vw] items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-100 px-2 py-2 font-mono text-[10px] font-bold text-stone-700 transition-colors hover:bg-stone-200/80 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 sm:max-w-none sm:px-2.5 sm:py-1 sm:text-xs"
               title="Click to copy Task ID"
             >
-              <span>{task.taskId || `TSK-${taskId}`}</span>
-              <CopyIcon size={12} className="text-stone-400" />
+              <span className="truncate">{task.taskId || `TSK-${taskId}`}</span>
+              <CopyIcon size={12} className="text-stone-400" aria-hidden="true" />
             </button>
 
             {/* Quick Status Pill */}
             <div className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${ALL_STATUSES.find(s => s.id === status)?.color || 'bg-stone-100 text-stone-700'}`}>
               {ALL_STATUSES.find(s => s.id === status)?.label || status}
             </div>
+            <span
+              role="status"
+              aria-live="polite"
+              className={`hidden sm:inline text-[10px] font-semibold ${saveState === 'error' ? 'text-rose-600' : 'text-stone-500'}`}
+            >
+              {saveState === 'saving' && 'Saving…'}
+              {saveState === 'saved' && 'Saved'}
+              {saveState === 'unsaved' && 'Unsaved changes'}
+              {saveState === 'error' && 'Save failed · reverted'}
+            </span>
           </div>
 
           {/* Right Action Icons */}
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(window.location.href)
                 toast.success('Task link copied to clipboard!')
               }}
-              className="p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+              aria-label="Share task link"
+              className="p-2.5 sm:p-2 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               title="Share task"
             >
-              <ShareIcon size={15} />
+              <ShareIcon size={15} aria-hidden="true" />
             </button>
 
             <button
+              type="button"
               onClick={() => setShowDeleteConfirm(true)}
-              className="p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              aria-label="Delete task"
+              className="p-2.5 sm:p-2 rounded-xl text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               title="Delete task"
             >
-              <TrashIcon size={15} />
+              <TrashIcon size={15} aria-hidden="true" />
             </button>
 
             {/* ESC badge */}
@@ -473,27 +488,32 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
 
             {/* Close Button */}
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer"
+              aria-label="Close task details drawer"
+              className="p-2.5 sm:p-1.5 rounded-xl text-stone-400 hover:text-stone-900 hover:bg-stone-100 transition-colors cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Delete Confirmation Alert Banner */}
         {showDeleteConfirm && (
-          <div className="bg-rose-50 border-b border-rose-200 px-6 py-3 flex items-center justify-between text-xs text-rose-900 animate-in slide-in-from-top duration-150 shrink-0">
+          <div
+            role="alert"
+            className="bg-rose-50 border-b border-rose-200 px-4 py-3 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-rose-900 animate-in slide-in-from-top duration-150 shrink-0"
+          >
             <div className="flex items-center gap-2 font-medium">
-              <AlertIcon size={15} className="text-rose-600 shrink-0" />
+              <AlertIcon size={15} className="text-rose-600 shrink-0" aria-hidden="true" />
               <span>Are you sure you want to delete this task? This cannot be undone.</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 self-end sm:self-auto">
               <button
                 type="button"
                 onClick={() => setShowDeleteConfirm(false)}
                 disabled={isDeleting}
-                className="px-3 py-1 rounded-xl bg-white border border-stone-200 font-bold hover:bg-stone-50 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl bg-white border border-stone-200 font-bold hover:bg-stone-50 transition-colors cursor-pointer disabled:opacity-50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
               >
                 Cancel
               </button>
@@ -501,7 +521,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                 type="button"
                 onClick={handleDelete}
                 disabled={isDeleting}
-                className="px-3.5 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50 shadow-xs"
+                className="px-3.5 py-1 rounded-xl bg-rose-600 text-white font-bold hover:bg-rose-700 transition-colors cursor-pointer disabled:opacity-50 shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 {isDeleting ? 'Deleting...' : 'Confirm Delete'}
               </button>
@@ -510,8 +530,8 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
         )}
 
         {/* ── Modal Body (2-Column Grid) ── */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-start">
             
             {/* ── Left Column: Editorial Content (8 cols) ── */}
             <div className="lg:col-span-8 space-y-6">
@@ -540,39 +560,49 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
               
               {/* Inline Editable Title */}
               <div>
-                <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-1">
-                  Task Title (Click to edit, blur to save)
+                <label htmlFor="task-title" className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-1">
+                  Task title
                 </label>
                 <textarea
+                  id="task-title"
                   rows={2}
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  disabled={saveState === 'saving'}
+                  onChange={(e) => {
+                    setTitle(e.target.value)
+                    setSaveState('unsaved')
+                  }}
                   onBlur={handleTitleBlur}
-                  placeholder="Enter task title..."
+                  placeholder="Name the outcome to deliver..."
                   className="w-full text-2xl sm:text-3xl font-extrabold text-stone-950 tracking-tight leading-snug bg-transparent border-b border-transparent focus:border-stone-300 focus:bg-white/60 rounded-xl px-2 py-1 -ml-2 transition-all outline-none resize-none font-sans"
                 />
               </div>
 
               {/* Inline Editable Description */}
               <div>
-                <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-1">
-                  Description & Specifications
+                <label htmlFor="task-description" className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-1">
+                  Outcome & acceptance notes
                 </label>
                 <textarea
+                  id="task-description"
                   rows={3}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  disabled={saveState === 'saving'}
+                  onChange={(e) => {
+                    setDescription(e.target.value)
+                    setSaveState('unsaved')
+                  }}
                   onBlur={handleDescriptionBlur}
-                  placeholder="Add detailed description, context, or requirements..."
+                  placeholder="Describe what done means, add key requirements, or paste a reference link..."
                   className="w-full text-xs sm:text-sm text-stone-700 leading-relaxed bg-white/70 hover:bg-white focus:bg-white border border-stone-200/80 focus:border-stone-400 rounded-2xl p-4 transition-all outline-none resize-none font-sans"
                 />
               </div>
 
               {/* ── Subtasks Checklist Section ── */}
-              <div className="p-5 rounded-3xl bg-white border border-stone-200/80 shadow-2xs">
-                <div className="flex items-center justify-between mb-3">
+              <div className="p-4 sm:p-5 rounded-3xl bg-white border border-stone-200/80 shadow-2xs">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-stone-900">Subtasks</span>
+                    <span className="text-sm font-bold text-stone-900">Deliverables & checklist</span>
                     <span className="tnum text-[11px] font-bold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-md">
                       {completedCount}/{totalCount}
                     </span>
@@ -605,8 +635,17 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                     subtasks.map((st) => (
                       <div
                         key={st.subtask_id}
+                        role="checkbox"
+                        aria-checked={Boolean(st.is_completed)}
+                        tabIndex={0}
                         onClick={() => handleToggleSubtask(st)}
-                        className={`group flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
+                        onKeyDown={(e) => {
+                          if (e.key === ' ' || e.key === 'Enter') {
+                            e.preventDefault()
+                            handleToggleSubtask(st)
+                          }
+                        }}
+                        className={`group flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                           st.is_completed
                             ? 'bg-lime-50/50 border-lime-200/80 text-stone-400'
                             : 'bg-[#FAF8F5]/80 hover:bg-[#FAF8F5] border-stone-200/70 text-stone-800'
@@ -618,7 +657,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                               st.is_completed ? 'bg-lime-500 border-lime-600 text-white' : 'border-stone-300 bg-white'
                             }`}
                           >
-                            {st.is_completed && <CheckIcon size={11} strokeWidth={3} />}
+                            {st.is_completed && <CheckIcon size={11} strokeWidth={3} aria-hidden="true" />}
                           </div>
                           <span className={`text-xs font-medium ${st.is_completed ? 'line-through text-stone-400' : 'text-stone-800'}`}>
                             {st.title}
@@ -626,11 +665,12 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                         </div>
 
                         <button
+                          type="button"
                           onClick={(e) => handleDeleteSubtask(st, e)}
-                          className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-rose-600 transition-opacity"
-                          title="Delete subtask"
+                          className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-rose-600 transition-opacity active:scale-90 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-lg"
+                          aria-label={`Delete subtask ${st.title}`}
                         >
-                          <TrashIcon size={13} />
+                          <TrashIcon size={13} aria-hidden="true" />
                         </button>
                       </div>
                     ))
@@ -661,7 +701,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
               {/* ── Activity & Comments Hub ── */}
               <div className="p-5 rounded-3xl bg-white border border-stone-200/80 shadow-2xs">
                 <div className="flex items-center justify-between mb-4">
-                  <span className="text-sm font-bold text-stone-900">Activity & Comments</span>
+                  <span className="text-sm font-bold text-stone-900">Progress updates & handoff notes</span>
                   <span className="text-xs text-stone-400 font-mono">{comments.length} updates</span>
                 </div>
 
@@ -670,7 +710,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                   {commentsLoading ? (
                     <div className="text-xs text-stone-400 py-3 text-center">Loading comments...</div>
                   ) : comments.length === 0 ? (
-                    <div className="text-xs text-stone-400 py-3 text-center">No comments yet. Start a discussion below.</div>
+                    <div className="text-xs text-stone-400 py-3 text-center">No updates yet. Share progress, review notes, or a deliverable link.</div>
                   ) : (
                     comments.map((c) => {
                       const commentKey = c.comment_id || c.id
@@ -750,27 +790,6 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                             </p>
                           )}
 
-                          <div className="pl-7 flex items-center gap-1.5 flex-wrap">
-                            {REACTION_CONFIG.map(({ id, label, Icon, color }) => {
-                              const count = c.reactions?.[id] || 0
-                              return (
-                                <button
-                                  key={id}
-                                  type="button"
-                                  onClick={() => toggleReaction(commentKey, id)}
-                                  title={label}
-                                  className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs border transition-all cursor-pointer select-none ${
-                                    count > 0
-                                      ? `bg-stone-100 border-stone-300 font-bold ${color}`
-                                      : 'bg-white/80 border-stone-200/80 text-stone-400 hover:text-stone-700 hover:border-stone-300'
-                                  }`}
-                                >
-                                  <Icon size={12} strokeWidth={2} />
-                                  {count > 0 && <span className="text-[10.5px] font-mono">{count}</span>}
-                                </button>
-                              )
-                            })}
-                          </div>
                         </div>
                       )
                     })
@@ -781,7 +800,8 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                 <form onSubmit={handleSendComment} className="flex items-center gap-2 p-2 bg-[#FAF8F5] rounded-2xl border border-stone-200/80">
                   <input
                     type="text"
-                    placeholder="Write a response or note..."
+                    aria-label="Post an update, review note, or deliverable link"
+                    placeholder="Post an update, review note, or deliverable link..."
                     value={commentInput}
                     onChange={(e) => setCommentInput(e.target.value)}
                     className="flex-1 px-3 py-1.5 text-xs text-stone-800 focus:outline-none bg-transparent"
@@ -789,6 +809,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                   />
                   <button
                     type="submit"
+                    aria-label="Post update"
                     disabled={sendingComment}
                     className="p-2 rounded-xl bg-[#111318] text-white hover:bg-black transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -804,60 +825,46 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
               
               <div className="p-5 rounded-3xl bg-white border border-stone-200/80 shadow-xs space-y-5 text-xs">
                 
-                {/* Live Stopwatch Time Tracker */}
-                <div className="flex items-center justify-between rounded-2xl bg-[#111318] p-3.5 text-white shadow-sm">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-lime-400">
-                      <Clock className={`h-4 w-4 ${timing ? 'beacon rounded-full' : ''}`} strokeWidth={2.2} />
-                    </div>
-                    <div>
-                      <div className="text-[9.5px] font-mono font-bold uppercase tracking-wider text-stone-400">Stopwatch</div>
-                      <div className="font-mono text-sm font-bold text-white tracking-wide">{fmt(elapsed)}</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setTiming((t) => !t)}
-                    className="tactile flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold transition-all cursor-pointer border border-white/15 select-none"
-                  >
-                    {timing ? (
-                      <>
-                        <Pause className="h-3.5 w-3.5" strokeWidth={2.4} />
-                        <span>Pause</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3.5 w-3.5" strokeWidth={2.4} fill="currentColor" />
-                        <span>Start</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* 1. Status Selector */}
+                {/* Recommended handoffs stay prominent; direct status changes remain available. */}
                 <div>
-                  <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-2">
-                    Status
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {ALL_STATUSES.map((s) => {
-                      const active = status === s.id
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => handleStatusChange(s.id)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                            active
-                              ? 'bg-[#111318] text-white border-stone-900 shadow-xs'
-                              : 'bg-stone-50 hover:bg-stone-100 text-stone-600 border-stone-200/80'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      )
-                    })}
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
+                      Current stage
+                    </label>
+                    <span className="text-xs font-bold text-stone-800">{ALL_STATUSES.find(s => s.id === status)?.label || status}</span>
                   </div>
+                  <p className="text-[10px] text-stone-500 mb-2.5">To do → In progress → Review → Done</p>
+                  <div className="grid gap-1.5">
+                    {(WORKFLOW_TRANSITIONS[status] || []).map((transition) => (
+                      <button
+                        key={transition.id}
+                        type="button"
+                        onClick={() => handleStatusChange(transition.id)}
+                        disabled={saveState === 'saving'}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-left disabled:opacity-60 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
+                          transition.id === 'DONE'
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : 'bg-[#111318] hover:bg-black text-white border-stone-900'
+                        }`}
+                      >
+                        {transition.label}
+                      </button>
+                    ))}
+                  </div>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-[10px] font-bold text-stone-500 hover:text-stone-800 py-1">
+                      Set stage directly
+                    </summary>
+                    <select
+                      aria-label="Set task stage"
+                      value={status}
+                      onChange={event => handleStatusChange(event.target.value)}
+                      disabled={saveState === 'saving'}
+                      className="mt-1 w-full px-2.5 py-2 rounded-xl border border-stone-200 bg-white text-xs font-semibold text-stone-700 outline-none focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 disabled:opacity-60"
+                    >
+                      {ALL_STATUSES.map(stage => <option key={stage.id} value={stage.id}>{stage.label}</option>)}
+                    </select>
+                  </details>
                 </div>
 
                 {/* 2. Priority Matrix */}
@@ -865,15 +872,17 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                   <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400 block mb-2">
                     Priority
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Task priority">
                     {ALL_PRIORITIES.map((p) => {
                       const active = priority === p.id
                       return (
                         <button
                           key={p.id}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => handlePriorityChange(p.id)}
-                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                          disabled={saveState === 'saving'}
+                          className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                             active
                               ? p.active + ' shadow-xs'
                               : p.badge
@@ -894,8 +903,11 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                     </label>
                     <button
                       type="button"
+                      aria-expanded={showAssigneePicker}
+                      aria-label={showAssigneePicker ? 'Done selecting assignee' : 'Change assignee'}
                       onClick={() => setShowAssigneePicker(!showAssigneePicker)}
-                      className="text-[10px] font-bold text-violet-700 hover:text-violet-900 cursor-pointer"
+                      disabled={saveState === 'saving'}
+                      className="text-[10px] font-bold text-violet-700 hover:text-violet-900 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-md px-1"
                     >
                       {showAssigneePicker ? 'Done' : 'Change'}
                     </button>
@@ -932,8 +944,12 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                       {members.map((m) => {
                         const isAssigned = String(m.id) === String(currentAssignedId)
                         return (
-                          <div
+                          <button
+                            type="button"
                             key={m.id}
+                            disabled={saveState === 'saving'}
+                            aria-label={`Assign task to ${getMemberFullName(m)}`}
+                            aria-pressed={isAssigned}
                             onClick={() => handleAssigneeSelect(m.id)}
                             className={`flex items-center justify-between p-1.5 rounded-xl cursor-pointer transition-colors ${
                               isAssigned ? 'bg-violet-100/70 text-violet-900' : 'hover:bg-white text-stone-700'
@@ -949,7 +965,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                               <span className="text-xs font-medium">{getMemberFullName(m)}</span>
                             </div>
                             {isAssigned && <CheckIcon size={12} className="text-violet-700" strokeWidth={2.5} />}
-                          </div>
+                          </button>
                         )
                       })}
                     </div>
@@ -967,6 +983,7 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                       type="date"
                       value={due}
                       onChange={handleDueDateChange}
+                      disabled={saveState === 'saving'}
                       className="bg-transparent text-xs font-semibold text-stone-800 outline-none w-full font-mono cursor-pointer"
                     />
                   </div>
@@ -983,129 +1000,6 @@ export default function TaskDetailDrawer({ task, open, onClose, onUpdateTask, on
                     </div>
                   </div>
                 )}
-
-                {/* 5b. Parallel Track & Concurrency */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-                      Parallel Track
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleParallelToggle}
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border transition-all cursor-pointer ${
-                        isParallel
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                          : 'bg-stone-100 text-stone-600 border-stone-200'
-                      }`}
-                      title="Click to toggle parallel vs sequential execution"
-                    >
-                      {isParallel ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Zap size={11} className="text-emerald-700 fill-emerald-600" />
-                          <span>Parallel Unblocked</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <Lock size={11} className="text-stone-500" />
-                          <span>Sequential</span>
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {PARALLEL_TRACKS.map((trk) => {
-                      const isSelected = taskTrack === trk.id
-                      return (
-                        <button
-                          key={trk.id}
-                          type="button"
-                          onClick={() => handleTrackChange(trk.id)}
-                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#111318] text-white border-stone-900 shadow-xs'
-                              : 'bg-stone-50 hover:bg-stone-100 text-stone-700 border-stone-200/80'
-                          }`}
-                        >
-                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: trk.color }} />
-                          <span className="truncate text-[11px]">{trk.shortName}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* 6. Tags */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-[10px] font-mono font-bold uppercase tracking-wider text-stone-400">
-                      Tags
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowTagInput(!showTagInput)}
-                      className="text-[10px] font-bold text-stone-500 hover:text-stone-900 cursor-pointer inline-flex items-center gap-1"
-                    >
-                      <PlusIcon size={10} />
-                      <span>Add Tag</span>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {tags.map((t) => (
-                      <span
-                        key={t}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-100/70 text-violet-800 border border-violet-200/60"
-                      >
-                        <span>{t}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeTag(t)}
-                          className="hover:text-rose-600 transition-colors ml-0.5 cursor-pointer"
-                        >
-                          <X size={11} />
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-
-                  {showTagInput && (
-                    <form onSubmit={addTag} className="mt-2 flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="New tag..."
-                        value={newTagInput}
-                        onChange={(e) => setNewTagInput(e.target.value)}
-                        className="flex-1 px-2.5 py-1 text-xs rounded-lg bg-[#FAF8F5] border border-stone-200 focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="px-2.5 py-1 rounded-lg bg-stone-900 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        Add
-                      </button>
-                    </form>
-                  )}
-                </div>
-
-                {/* 7. Quick Complete Toggle */}
-                <div className="pt-3 border-t border-stone-100">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextStatus = status === 'DONE' ? 'TODO' : 'DONE'
-                      handleStatusChange(nextStatus)
-                    }}
-                    className={`w-full py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                      status === 'DONE'
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                        : 'bg-[#111318] text-white hover:bg-black shadow-xs'
-                    }`}
-                  >
-                    <CheckCircleIcon size={14} strokeWidth={2.5} />
-                    <span>{status === 'DONE' ? 'Completed' : 'Mark as Complete'}</span>
-                  </button>
-                </div>
 
               </div>
 

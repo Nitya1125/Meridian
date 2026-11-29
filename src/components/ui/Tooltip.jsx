@@ -11,8 +11,35 @@ export function Tooltip({
   children,
   position = 'top', // 'top' | 'bottom' | 'left' | 'right'
   className = '',
+  delay = 150,
 }) {
   const [visible, setVisible] = useState(false);
+  const timeoutRef = React.useRef(null);
+  const tooltipId = React.useId();
+
+  const show = () => {
+    timeoutRef.current = setTimeout(() => {
+      setVisible(true);
+    }, delay);
+  };
+
+  const hide = () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setVisible(false);
+  };
+
+  React.useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && visible) {
+        hide();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, [visible]);
 
   const positionClasses = {
     top: 'bottom-full left-1/2 -translate-x-1/2 mb-2',
@@ -24,15 +51,16 @@ export function Tooltip({
   return (
     <div
       className="relative inline-flex"
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={() => setVisible(true)}
-      onBlur={() => setVisible(false)}
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
     >
       {children}
 
       {visible && content && (
         <div
+          id={tooltipId}
           role="tooltip"
           className={`
             absolute z-50 pointer-events-none whitespace-nowrap
