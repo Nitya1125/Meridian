@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { getCurrentUser } from "../Service/authService"
+import { getCurrentUser, logout as apiLogout } from "../Service/authService"
 import { DEMO_PREVIEW_AVAILABLE, DEMO_TOKEN, setDemoPreviewEnabled } from "../Service/demoPreview"
 
 const AuthContext = createContext(null)
@@ -115,18 +115,26 @@ export function AuthProvider({ children }) {
     router.push('/dashboard')
   }
 
-  const logout = () => {
-    setUser(null)
-    setToken(null)
-    setIsDemoMode(false)
-    setDemoPreviewEnabled(false)
+  const logout = async () => {
     try {
-      localStorage.removeItem('meridian_token')
-      localStorage.removeItem('meridian_user')
-    } catch (error) {
-      console.error('Storage clear error', error)
+      if (!isDemoMode) {
+        await apiLogout()
+      }
+    } catch (err) {
+      console.error('Logout API error:', err)
+    } finally {
+      setUser(null)
+      setToken(null)
+      setIsDemoMode(false)
+      setDemoPreviewEnabled(false)
+      try {
+        localStorage.removeItem('meridian_token')
+        localStorage.removeItem('meridian_user')
+      } catch (e) {
+        console.error('Storage clear error', e)
+      }
+      router.push('/')
     }
-    router.push('/')
   }
 
   const isAuthenticated = Boolean(token)

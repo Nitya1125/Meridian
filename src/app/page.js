@@ -161,7 +161,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [emailErr, setEmailErr] = useState('');
   const [pwErr, setPwErr] = useState('');
-
   const [generalErr, setGeneralErr] = useState('');
 
   const handleDemoSignIn = () => {
@@ -184,7 +183,6 @@ export default function LoginPage() {
       toast.error(err.message || 'GitHub sign-in is currently unavailable');
     }
   };
-
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
       router.replace('/dashboard');
@@ -355,7 +353,6 @@ export default function LoginPage() {
               {loading ? 'Authenticating...' : 'Sign in to Workspace'}
               {!loading && <span aria-hidden="true">→</span>}
             </button>
-
             {process.env.NODE_ENV !== 'production' && (
             <div className="mt-3 pt-3 border-t border-stone-100">
               <button

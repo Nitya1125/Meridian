@@ -646,7 +646,6 @@ export default function SignupPage() {
                 {loading ? 'Sending OTP code...' : 'Continue with Email'}
                 {!loading && <span aria-hidden="true">→</span>}
               </button>
-
               {process.env.NODE_ENV !== 'production' && (
               <div className="mt-3 pt-3 border-t border-stone-100">
                 <button
