@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { X, Search } from 'lucide-react'
 import { UsersIcon, CheckIcon } from '@/components/Icons'
 import { Avatar } from '@/components/ui/Avatar'
@@ -19,6 +19,17 @@ export default function CreateGroupModal({
   const [searchMember, setSearchMember] = useState('')
   const [selectedMemberIds, setSelectedMemberIds] = useState([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleEsc = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
@@ -84,8 +95,13 @@ export default function CreateGroupModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[90vh]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-group-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-200 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
         {/* Modal Header */}
         <div className="px-6 py-4 border-b border-stone-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -93,7 +109,9 @@ export default function CreateGroupModal({
               <UsersIcon size={16} />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-stone-900 leading-tight">Create Group Conversation</h3>
+              <h3 id="create-group-modal-title" className="text-sm font-bold text-stone-900 leading-tight">
+                Create Group Conversation
+              </h3>
               <p className="text-[11px] text-stone-500 font-medium">
                 {orgName ? `Members in ${orgName}` : 'Add members from active workspace'}
               </p>
@@ -102,7 +120,9 @@ export default function CreateGroupModal({
           <button
             onClick={onClose}
             type="button"
-            className="p-1 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+            disabled={isSubmitting}
+            aria-label="Close modal"
+            className="p-1.5 rounded-xl text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
           >
             <X size={18} />
           </button>
@@ -112,15 +132,16 @@ export default function CreateGroupModal({
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4">
           {/* Group Name Field */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">
+            <label htmlFor="group-name-input" className="block text-xs font-bold text-stone-700 mb-1">
               Group Name <span className="text-rose-500">*</span>
             </label>
             <input
+              id="group-name-input"
               type="text"
               value={groupName}
               onChange={e => setGroupName(e.target.value)}
               placeholder="e.g. Design Critique, Core Engineering"
-              className="w-full px-3.5 py-2.5 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-100 outline-none transition-all"
+              className="w-full px-3.5 py-2.5 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all"
               required
               autoFocus
             />
@@ -128,15 +149,16 @@ export default function CreateGroupModal({
 
           {/* Optional Description */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">
+            <label htmlFor="group-desc-input" className="block text-xs font-bold text-stone-700 mb-1">
               Description <span className="text-stone-400 text-[10px] font-normal">(optional)</span>
             </label>
             <input
+              id="group-desc-input"
               type="text"
               value={description}
               onChange={e => setDescription(e.target.value)}
               placeholder="Brief topic or purpose of this group"
-              className="w-full px-3.5 py-2 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-100 outline-none transition-all"
+              className="w-full px-3.5 py-2 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all"
             />
           </div>
 
@@ -150,7 +172,7 @@ export default function CreateGroupModal({
                 <button
                   type="button"
                   onClick={() => setSelectedMemberIds([])}
-                  className="text-[10px] font-semibold text-stone-400 hover:text-rose-600"
+                  className="text-[10px] font-semibold text-stone-400 hover:text-rose-600 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 rounded-sm px-1"
                 >
                   Clear all
                 </button>
@@ -173,8 +195,9 @@ export default function CreateGroupModal({
                       <span className="truncate max-w-[120px]">{m?.name || 'Member'}</span>
                       <button
                         type="button"
+                        aria-label={`Remove ${m?.name || 'member'}`}
                         onClick={() => removeSelectedMember(id)}
-                        className="w-4 h-4 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-700 cursor-pointer"
+                        className="w-4 h-4 rounded-full hover:bg-stone-100 flex items-center justify-center text-stone-400 hover:text-stone-700 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
                       >
                         <X size={10} />
                       </button>
@@ -187,7 +210,7 @@ export default function CreateGroupModal({
 
           {/* Organization Members Multi-select List */}
           <div>
-            <label className="block text-xs font-bold text-stone-700 mb-1">
+            <label htmlFor="group-member-search" className="block text-xs font-bold text-stone-700 mb-1">
               Add Organization Members
             </label>
 
@@ -195,19 +218,36 @@ export default function CreateGroupModal({
             <div className="relative mb-2">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
               <input
+                id="group-member-search"
                 type="text"
                 value={searchMember}
                 onChange={e => setSearchMember(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchMember) {
+                    e.stopPropagation()
+                    setSearchMember('')
+                  }
+                }}
                 placeholder="Search team members by name or email..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-400 outline-none"
+                className="w-full pl-9 pr-8 py-1.5 text-xs text-stone-900 bg-white rounded-xl border border-stone-200 focus:border-stone-900 focus:ring-2 focus:ring-stone-900/10 outline-none"
               />
+              {searchMember && (
+                <button
+                  type="button"
+                  aria-label="Clear member filter"
+                  onClick={() => setSearchMember('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
 
             {/* Member Scroll List */}
             <div className="max-h-48 overflow-y-auto border border-stone-200 rounded-xl divide-y divide-stone-100">
               {filteredMembers.length === 0 ? (
                 <div className="p-4 text-center text-xs text-stone-400">
-                  {searchMember ? 'No members match search' : 'No other members in this organization'}
+                  {searchMember ? 'No members match search' : 'Invite other organization members first to create a shared group'}
                 </div>
               ) : (
                 filteredMembers.map(m => {
@@ -217,12 +257,12 @@ export default function CreateGroupModal({
                       key={m.id}
                       type="button"
                       onClick={() => toggleMember(m.id)}
-                      className={`w-full flex items-center justify-between p-2.5 text-left transition-colors cursor-pointer ${
+                      className={`w-full flex items-center justify-between p-2.5 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stone-900 ${
                         isSelected ? 'bg-violet-50/60' : 'hover:bg-stone-50'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Avatar name={m.name || 'Member'} size="xs" />
+                        <Avatar name={m.name || 'Member'} size="xs" status={m.status === 'online' ? 'online' : null} />
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-stone-900 truncate leading-tight">
                             {m.name}
@@ -255,14 +295,14 @@ export default function CreateGroupModal({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !groupName.trim() || selectedMemberIds.length === 0}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-stone-900 hover:bg-black disabled:opacity-50 transition-all shadow-xs cursor-pointer active:scale-98"
+              className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-stone-900 hover:bg-black disabled:opacity-50 transition-all shadow-xs cursor-pointer active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 focus-visible:ring-offset-2"
             >
               {isSubmitting ? 'Creating...' : 'Create Group'}
             </button>
@@ -272,4 +312,3 @@ export default function CreateGroupModal({
     </div>
   )
 }
-

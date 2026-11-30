@@ -7,20 +7,24 @@ import { HashIcon, UsersIcon } from '@/components/Icons'
 
 export default function ConversationHeader({
   activeConversation = null,
-  onOpenMobileSidebar
+  onOpenMobileSidebar,
+  typingUsers = [],
+  isConnected = false
 }) {
   if (!activeConversation) return null
 
   const isGroup = activeConversation.type === 'group'
+  const typingNames = typingUsers.map((t) => t.userName).filter(Boolean)
 
   return (
-    <div className="px-5 py-3.5 border-b border-stone-200/80 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-10 shrink-0">
+    <div className="px-4 sm:px-5 py-3.5 border-b border-stone-200/80 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-10 shrink-0 gap-3">
       <div className="flex items-center gap-3 min-w-0">
         {/* Mobile menu trigger */}
         <button
           onClick={onOpenMobileSidebar}
           type="button"
-          className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 md:hidden cursor-pointer"
+          aria-label="Open conversation list"
+          className="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 md:hidden cursor-pointer active:scale-95 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
           title="Open Conversation List"
         >
           <Menu size={16} />
@@ -55,7 +59,20 @@ export default function ConversationHeader({
           </div>
 
           <div className="flex items-center gap-2 mt-0.5">
-            {isGroup ? (
+            {typingNames.length > 0 ? (
+              <span className="text-[11px] font-semibold text-violet-600 flex items-center gap-1.5 animate-pulse">
+                <span className="inline-flex gap-0.5">
+                  <span className="w-1 h-1 rounded-full bg-violet-500 animate-bounce" />
+                  <span className="w-1 h-1 rounded-full bg-violet-500 animate-bounce [animation-delay:120ms]" />
+                  <span className="w-1 h-1 rounded-full bg-violet-500 animate-bounce [animation-delay:240ms]" />
+                </span>
+                <span>
+                  {typingNames.length === 1
+                    ? `${typingNames[0]} is typing...`
+                    : `${typingNames.slice(0, 2).join(', ')} typing...`}
+                </span>
+              </span>
+            ) : isGroup ? (
               <span className="text-[11px] text-stone-500 font-medium flex items-center gap-1">
                 <UsersIcon size={11} className="text-stone-400" />
                 <span>{activeConversation.memberCount || activeConversation.memberIds?.length || 0} organization members</span>
@@ -81,7 +98,24 @@ export default function ConversationHeader({
           </div>
         </div>
       </div>
+
+      {/* Live Socket Status Capsule */}
+      <div className="shrink-0 hidden sm:flex items-center">
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${
+            isConnected
+              ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700'
+              : 'bg-amber-50 border-amber-200/80 text-amber-700'
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'
+            }`}
+          />
+          <span>{isConnected ? 'Live' : 'Syncing'}</span>
+        </span>
+      </div>
     </div>
   )
 }
-

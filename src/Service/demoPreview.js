@@ -245,11 +245,68 @@ function createSeedTasks() {
 }
 
 export function createDemoSeed() {
+  const now = new Date().toISOString()
   return {
     version: 1,
     organizations: [DEMO_ORGANIZATION],
     members: DEMO_MEMBERS,
-    tasks: createSeedTasks()
+    tasks: createSeedTasks(),
+    conversations: [
+      {
+        conversation_id: 'demo-grp-general',
+        organization_id: DEMO_ORGANIZATION.id,
+        type: 'group',
+        name: 'general',
+        created_by: 1,
+        user_role: 'owner',
+        member_count: 4,
+        last_message_id: 'demo-msg-102',
+        last_message_at: now,
+        last_message_content: 'Everything for Sprint 24 is green and ready for review.',
+      },
+      {
+        conversation_id: 'demo-grp-engineering',
+        organization_id: DEMO_ORGANIZATION.id,
+        type: 'group',
+        name: 'engineering',
+        created_by: 1,
+        user_role: 'owner',
+        member_count: 3,
+        last_message_id: 'demo-msg-201',
+        last_message_at: now,
+        last_message_content: 'Socket.IO real-time messaging gateway is live.',
+      },
+    ],
+    messages: {
+      'demo-grp-general': [
+        {
+          id: 'demo-msg-101',
+          conversation_id: 'demo-grp-general',
+          sender_id: 2,
+          sender_name: 'Priya Nair',
+          content: 'Morning team! Design tokens & mobile Kanban responsiveness are merged.',
+          created_at: now,
+        },
+        {
+          id: 'demo-msg-102',
+          conversation_id: 'demo-grp-general',
+          sender_id: 4,
+          sender_name: 'Sarah Chen',
+          content: 'Everything for Sprint 24 is green and ready for review.',
+          created_at: now,
+        },
+      ],
+      'demo-grp-engineering': [
+        {
+          id: 'demo-msg-201',
+          conversation_id: 'demo-grp-engineering',
+          sender_id: 3,
+          sender_name: 'Marcus Webb',
+          content: 'Socket.IO real-time messaging gateway is live.',
+          created_at: now,
+        },
+      ],
+    },
   }
 }
 
@@ -277,7 +334,9 @@ export function getDemoState() {
       ...saved,
       organizations: Array.isArray(saved.organizations) ? saved.organizations : seed.organizations,
       members: Array.isArray(saved.members) ? saved.members : seed.members,
-      tasks: Array.isArray(saved.tasks) ? saved.tasks : seed.tasks
+      tasks: Array.isArray(saved.tasks) ? saved.tasks : seed.tasks,
+      conversations: Array.isArray(saved.conversations) ? saved.conversations : seed.conversations,
+      messages: saved.messages && typeof saved.messages === 'object' ? saved.messages : seed.messages,
     }
   } catch {
     return inMemoryPreviewState || seed
@@ -483,4 +542,135 @@ export function deleteDemoComment(commentId) {
   }))
   updateDemoState({ ...state, tasks })
   return true
+}
+
+export function getDemoConversations() {
+  return getDemoState().conversations || []
+}
+
+export function createDemoGroup(organizationId, name, memberIds = []) {
+  const state = getDemoState()
+  let creatorId = 1
+  let creatorName = 'Alex Johnson'
+  if (typeof window !== 'undefined') {
+    try {
+      const u = JSON.parse(window.localStorage.getItem('meridian_user') || 'null')
+      if (u?.id !== undefined && u?.id !== null) creatorId = u.id
+      if (u?.name || u?.first_name) {
+        creatorName = u.name || `${u.first_name || ''} ${u.last_name || ''}`.trim() || creatorName
+      }
+    } catch {}
+  }
+  const conversationId = 'demo-grp-' + Date.now()
+  const now = new Date().toISOString()
+  const allMembers = [...new Set([String(creatorId), ...memberIds.map(String)])]
+  const newGroup = {
+    id: conversationId,
+    conversationId,
+    conversation_id: conversationId,
+    organization_id: organizationId || DEMO_ORGANIZATION.id,
+    type: 'group',
+    name: String(name || 'New Group').trim(),
+    created_by: creatorId,
+    creator_name: creatorName,
+    user_role: 'owner',
+    member_count: allMembers.length,
+    memberCount: allMembers.length,
+    memberIds: allMembers,
+    last_message_id: null,
+    last_message_at: now,
+    last_message_content: null,
+    created_at: now,
+  }
+  updateDemoState({
+    ...state,
+    conversations: [newGroup, ...(state.conversations || [])],
+    messages: { ...(state.messages || {}), [conversationId]: [] },
+  })
+  return newGroup
+}
+
+export function getOrCreateDemoDirect(organizationId, targetUserId) {
+  const state = getDemoState()
+  const existing = (state.conversations || []).find(
+    (c) =>
+      String(c.organization_id) === String(organizationId || DEMO_ORGANIZATION.id) &&
+      (c.type === 'dm' || c.type === 'direct') &&
+      String(c.peer_user_id) === String(targetUserId)
+  )
+  if (existing) return existing
+
+  const conversationId = 'demo-dm-' + targetUserId
+  const now = new Date().toISOString()
+  const newDm = {
+    id: conversationId,
+    conversationId,
+    conversation_id: conversationId,
+    organization_id: organizationId || DEMO_ORGANIZATION.id,
+    type: 'direct',
+    peer_user_id: targetUserId,
+    created_by: 1,
+    memberIds: ['1', String(targetUserId)],
+    last_message_id: null,
+    last_message_at: now,
+    last_message_content: null,
+  }
+  updateDemoState({
+    ...state,
+    conversations: [newDm, ...(state.conversations || [])],
+    messages: { ...(state.messages || {}), [conversationId]: state.messages?.[conversationId] || [] },
+  })
+  return newDm
+}
+
+export function getDemoMessages(conversationId) {
+  const state = getDemoState()
+  return state.messages?.[String(conversationId)] || []
+}
+
+export function sendDemoMessage(conversationId, content, sender = null) {
+  const state = getDemoState()
+  let resolvedSender = sender
+  if (!resolvedSender) {
+    resolvedSender = { id: 1, name: 'Alex Johnson' }
+    if (typeof window !== 'undefined') {
+      try {
+        const u = JSON.parse(window.localStorage.getItem('meridian_user') || 'null')
+        if (u?.id !== undefined && u?.id !== null) {
+          resolvedSender = {
+            id: u.id,
+            name: u.name || `${u.first_name || ''} ${u.last_name || ''}`.trim() || 'Alex Johnson',
+          }
+        }
+      } catch {}
+    }
+  }
+  const msg = {
+    id: 'demo-msg-' + Date.now(),
+    conversation_id: conversationId,
+    sender_id: resolvedSender.id || 1,
+    sender_name: resolvedSender.name || 'Alex Johnson',
+    content: String(content || '').trim(),
+    created_at: new Date().toISOString(),
+  }
+  const existingList = state.messages?.[String(conversationId)] || []
+  const conversations = (state.conversations || []).map((c) =>
+    String(c.conversation_id) === String(conversationId)
+      ? {
+          ...c,
+          last_message_id: msg.id,
+          last_message_at: msg.created_at,
+          last_message_content: msg.content,
+        }
+      : c
+  )
+  updateDemoState({
+    ...state,
+    conversations,
+    messages: {
+      ...(state.messages || {}),
+      [String(conversationId)]: [...existingList, msg],
+    },
+  })
+  return msg
 }

@@ -29,7 +29,7 @@ export default function GroupsList({
           onClick={onCreateGroupClick}
           type="button"
           title="Create New Group"
-          className="flex items-center gap-1 text-[11px] font-bold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 px-2 py-0.5 rounded-lg border border-violet-200 transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-[11px] font-bold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 px-2 py-0.5 rounded-lg border border-violet-200 transition-all cursor-pointer active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-600"
         >
           <PlusIcon size={11} />
           <span>New Group</span>
@@ -56,7 +56,7 @@ export default function GroupsList({
             <button
               onClick={onRetry}
               type="button"
-              className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-white hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 shadow-2xs transition-all cursor-pointer"
+              className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-white hover:bg-rose-100 px-2.5 py-1 rounded-lg border border-rose-200 shadow-2xs transition-all cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               Retry
             </button>
@@ -77,7 +77,7 @@ export default function GroupsList({
             <button
               onClick={onCreateGroupClick}
               type="button"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-900 hover:text-black bg-white hover:bg-stone-50 px-3 py-1.5 rounded-xl border border-stone-200 shadow-2xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-stone-900 hover:text-black bg-white hover:bg-stone-50 px-3 py-1.5 rounded-xl border border-stone-200 shadow-2xs transition-all cursor-pointer active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900"
             >
               <PlusIcon size={12} />
               <span>Create First Group</span>
@@ -87,14 +87,16 @@ export default function GroupsList({
       ) : (
         <div className="space-y-0.5">
           {filtered.map(group => {
-            const isActive = activeConversation?.type === 'group' && String(activeConversation.id) === String(group.id)
+            const isActive =
+              activeConversation?.type === 'group' &&
+              (String(activeConversation.conversationId || activeConversation.id) === String(group.conversationId || group.id))
 
             return (
               <button
                 key={group.id}
                 type="button"
                 onClick={() => onSelectGroup(group)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
                   isActive
                     ? 'bg-stone-900 text-white shadow-2xs'
                     : 'hover:bg-stone-100 text-stone-700'
@@ -118,7 +120,7 @@ export default function GroupsList({
                       {group.name}
                     </span>
                     {group.lastTime && (
-                      <span className={`text-[10px] font-mono shrink-0 ${isActive ? 'text-stone-400' : 'text-stone-400'}`}>
+                      <span className="text-[10px] font-mono shrink-0 text-stone-400">
                         {group.lastTime}
                       </span>
                     )}
@@ -130,7 +132,7 @@ export default function GroupsList({
                     </span>
 
                     {Boolean(group.unreadCount && group.unreadCount > 0) && (
-                      <span className="shrink-0 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-bold font-mono">
+                      <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-bold font-mono">
                         {group.unreadCount}
                       </span>
                     )}
@@ -144,4 +146,3 @@ export default function GroupsList({
     </div>
   )
 }
-

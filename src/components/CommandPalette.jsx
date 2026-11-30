@@ -45,8 +45,6 @@ export default function CommandPalette({ open, onClose }) {
       : item
   )
 
-  if (!open) return null
-
   const filteredItems = dynamicSearchItems.filter(item => {
     if (!query.trim()) return true
     const q = query.toLowerCase()
@@ -56,6 +54,18 @@ export default function CommandPalette({ open, onClose }) {
       item.category.toLowerCase().includes(q)
     )
   })
+
+  useEffect(() => {
+    if (!open) return
+    if (filteredItems[selectedIndex]) {
+      const el = document.getElementById(`command-item-${filteredItems[selectedIndex].id}`)
+      if (el) {
+        el.scrollIntoView({ block: 'nearest' })
+      }
+    }
+  }, [open, selectedIndex, filteredItems])
+
+  if (!open) return null
 
   const handleSelect = (item) => {
     if (item && item.href) {
@@ -83,15 +93,6 @@ export default function CommandPalette({ open, onClose }) {
   }
 
   const categories = Array.from(new Set(filteredItems.map(i => i.category)))
-
-  useEffect(() => {
-    if (filteredItems[selectedIndex]) {
-      const el = document.getElementById(`command-item-${filteredItems[selectedIndex].id}`)
-      if (el) {
-        el.scrollIntoView({ block: 'nearest' })
-      }
-    }
-  }, [selectedIndex, filteredItems])
 
   return (
     <div

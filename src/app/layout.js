@@ -1,6 +1,7 @@
 import { Plus_Jakarta_Sans, Manrope, Inter, Instrument_Serif, League_Spartan, JetBrains_Mono, Urbanist } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { SocketProvider } from "@/context/SocketContext";
 import { OrgProvider } from "@/context/OrgContext";
 import { TaskProvider } from "@/context/TaskContext";
 import CreateOrgModal from "@/components/CreateOrgModal";
@@ -70,8 +71,9 @@ export default function RootLayout({ children }) {
     >
       <body className="min-h-full flex flex-col font-sans">
         <AuthProvider>
-          <OrgProvider>
-            <TaskProvider>
+          <SocketProvider>
+            <OrgProvider>
+              <TaskProvider>
               <Toaster
                 position="top-center"
                 toastOptions={{
@@ -104,7 +106,8 @@ export default function RootLayout({ children }) {
               <CreateOrgModal />
               <JoinOrgModal />
             </TaskProvider>
-          </OrgProvider>
+            </OrgProvider>
+          </SocketProvider>
         </AuthProvider>
       </body>
     </html>

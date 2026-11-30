@@ -1,73 +1,78 @@
-import {NextResponse} from 'next/server';
+import { NextResponse } from 'next/server';
 import db from '@/Lib/db';
-import jwt from 'jsonwebtoken'
-import {cookies } from 'next/headers'
+import { authenticateRequest } from '@/Lib/authRequest';
+import { registerConversationMembers } from '@/Lib/socketEmitter';
 
 export async function GET(request) {
-    try{
+    try {
+        const { decoded, errorResponse } = await authenticateRequest();
+        if (errorResponse) return errorResponse;
 
-        const cookieStore = await cookies()
-        const token = cookieStore.get('token')?.value
+        const [user] = await db.query(`SELECT id FROM users WHERE id = ?`, [decoded.id]);
 
-        if(!token){
-            return NextResponse.json({
-                success: false,
-                message: 'Token is not valid'
-            }, {status:401})
-        }
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET)
-
-        const [user] = await db.query(`SELECT * from users where id = ?`, [decoded.id])
-
-        if(user.length === 0){
+        if (user.length === 0) {
             return NextResponse.json({
                 message: 'User not found',
                 success: false,
-            },{status:404})
+            }, { status: 404 });
         }
 
-        const {searchParams} = new URL(request.url);
-        const conversationId = searchParams.get('conversationId')
+        const { searchParams } = new URL(request.url);
+        const conversationId = searchParams.get('conversationId');
 
-
-        if(!conversationId){
+        if (!conversationId) {
             return NextResponse.json({
                 success: false,
                 message: 'Conversation Id is not found'
-            }, {status:400})
+            }, { status: 400 });
         }
 
-        const [conversation] = await db.query(`SELECT * from conversations where  id =?`, [conversationId])
+        const [conversation] = await db.query(`SELECT id FROM conversations WHERE id = ?`, [conversationId]);
 
-        if(conversation.length === 0){
+        if (conversation.length === 0) {
             return NextResponse.json({
                 success: false,
                 message: 'Conversation Not found'
-            },{status:404})
+            }, { status: 404 });
         }
 
-        const [conversation_member] = await db.query(`SELECT conversation_id FROM conversation_members WHERE conversation_id = ? and user_id = ? AND left_at IS NULL`, [conversationId, decoded.id])
+        const [activeMembers] = await db.query(
+            `SELECT user_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL`,
+            [conversationId]
+        );
 
-        if(conversation_member.length === 0){
+        const isMember = activeMembers.some((row) => String(row.user_id) === String(decoded.id));
+        if (!isMember) {
             return NextResponse.json({
                 success: false,
-                message: 'User is not an member of this  conversation'
-            }, {status:403}) 
+                message: 'User is not a member of this conversation'
+            }, { status: 403 });
         }
 
-       const [message] =  await db.query(`SELECT  m.id, m.conversation_id, m.sender_id, CONCAT(u.first_name, ' ', u.last_name) AS sender_name, m.content, m.created_at FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.conversation_id = ? AND m.deleted_at IS NULL ORDER BY m.created_at ASC`, [conversationId])
+        registerConversationMembers(
+            conversationId,
+            activeMembers.map((m) => m.user_id)
+        );
 
-       return NextResponse.json({
-        success: true,
-        message: 'Message fetch successfully',
-        date: message
-       },{status:200})
+        const [messages] = await db.query(
+            `SELECT m.id, m.conversation_id, m.sender_id, CONCAT(u.first_name, ' ', u.last_name) AS sender_name, m.content, m.created_at
+             FROM messages m
+             JOIN users u ON u.id = m.sender_id
+             WHERE m.conversation_id = ? AND m.deleted_at IS NULL
+             ORDER BY m.created_at ASC`,
+            [conversationId]
+        );
 
-    }catch(error){
+        return NextResponse.json({
+            success: true,
+            message: 'Messages fetched successfully',
+            data: messages,
+            date: messages
+        }, { status: 200 });
+    } catch (error) {
         return NextResponse.json({
             success: false,
-            message: error.message 
-        }, {status: 500})
+            message: error.message
+        }, { status: 500 });
     }
 }

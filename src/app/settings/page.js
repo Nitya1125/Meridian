@@ -1,11 +1,12 @@
 "use client"
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import Sidebar from '@/components/sidebar'
 import ProtectedRoute from '@/components/ProtectedRoute'
 import DynamicHeader from '@/components/DynamicHeader'
 import { useAuth } from '@/context/AuthContext'
 import { useCurrentUser } from '@/hooks/useCurrentUser'
+import { getProfile, updateProfile } from '@/Service/profileService'
 import {
   UsersIcon, SettingsIcon, CheckIcon, ZapIcon, ShieldIcon,
   BellIcon, CopyIcon, TrashIcon, PlusIcon
@@ -92,7 +93,7 @@ const AUDIT_LOGS = [
 
 export default function SettingsPage() {
   const { firstName: currentFirstName, lastName: currentLastName, email: currentEmail, initials: currentInitials } = useCurrentUser()
-  const { logout } = useAuth()
+  const { logout, isDemoMode } = useAuth()
 
   // ── Global Settings State ─────────────────────────────────────
   const [activeTab, setActiveTab] = useState('profile')
@@ -104,12 +105,36 @@ export default function SettingsPage() {
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('lead_architect')
   const [title, setTitle] = useState('Lead Product Engineer & Systems Architect')
+  const [location, setLocation] = useState('San Francisco, CA')
+  const [skillsInput, setSkillsInput] = useState('Design Systems, Next.js 16, React 19, System Architecture')
   const [bio, setBio] = useState('Crafting haute-horlogerie workspace architecture, micro-interactions, and velocity systems.')
   const [avatarColor, setAvatarColor] = useState('#8B5CF6')
   const [customInitials, setCustomInitials] = useState('')
   const [statusMessage, setStatusMessage] = useState('Designing Sprint Systems')
   const [statusBeacon, setStatusBeacon] = useState('focus') // 'focus' | 'available' | 'review' | 'away'
   const [publicProfile, setPublicProfile] = useState(true)
+
+  useEffect(() => {
+    if (isDemoMode) return
+    let mounted = true
+    ;(async () => {
+      try {
+        const res = await getProfile()
+        if (!mounted || !res?.success || !res.profile) return
+        const p = res.profile
+        if (p.first_name) setFirstName(p.first_name)
+        if (p.last_name) setLastName(p.last_name)
+        if (p.email) setEmail(p.email)
+        if (p.job_title) setTitle(p.job_title)
+        if (p.location) setLocation(p.location)
+        if (p.bio) setBio(p.bio)
+        if (Array.isArray(p.skills) && p.skills.length > 0) {
+          setSkillsInput(p.skills.join(', '))
+        }
+      } catch {}
+    })()
+    return () => { mounted = false }
+  }, [isDemoMode])
 
   const valFirstName = firstName !== '' ? firstName : (currentFirstName || 'Alex')
   const valLastName = lastName !== '' ? lastName : (currentLastName || 'Johnson')
@@ -201,14 +226,35 @@ export default function SettingsPage() {
   }, [newPassword])
 
   // ── Handlers ──────────────────────────────────────────────────
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault()
     setSaving(true)
-    setTimeout(() => {
+    const skillsArray = skillsInput
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
+
+    try {
+      if (!isDemoMode) {
+        const res = await updateProfile({
+          first_name: valFirstName.trim(),
+          last_name: valLastName.trim(),
+          job_title: title.trim(),
+          location: location.trim(),
+          bio: bio.trim(),
+          skills: skillsArray,
+        })
+        if (!res?.success) {
+          throw new Error(res?.message || 'Failed to update profile')
+        }
+      }
       setCustomInitials(`${valFirstName[0] || ''}${valLastName[0] || ''}`.toUpperCase() || 'AJ')
       toast.success('Profile and identity updated!')
+    } catch (err) {
+      toast.error(err.message || 'Could not persist profile changes')
+    } finally {
       setSaving(false)
-    }, 450)
+    }
   }
 
   const handlePasswordChange = (e) => {
@@ -510,13 +556,38 @@ export default function SettingsPage() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="settings-role-title" className="block text-xs font-bold text-stone-700 mb-1.5">Role &amp; Discipline</label>
+                      <input
+                        id="settings-role-title"
+                        type="text"
+                        value={title}
+                        onChange={e => setTitle(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-xs font-medium rounded-2xl bg-[#FAF8F5] border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all font-sans"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="settings-location" className="block text-xs font-bold text-stone-700 mb-1.5">Location</label>
+                      <input
+                        id="settings-location"
+                        type="text"
+                        value={location}
+                        onChange={e => setLocation(e.target.value)}
+                        placeholder="City, Country"
+                        className="w-full px-3.5 py-2.5 text-xs font-medium rounded-2xl bg-[#FAF8F5] border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all font-sans"
+                      />
+                    </div>
+                  </div>
+
                   <div>
-                    <label htmlFor="settings-role-title" className="block text-xs font-bold text-stone-700 mb-1.5">Role &amp; Discipline</label>
+                    <label htmlFor="settings-skills" className="block text-xs font-bold text-stone-700 mb-1.5">Core Skills <span className="text-stone-400 font-normal">(comma-separated)</span></label>
                     <input
-                      id="settings-role-title"
+                      id="settings-skills"
                       type="text"
-                      value={title}
-                      onChange={e => setTitle(e.target.value)}
+                      value={skillsInput}
+                      onChange={e => setSkillsInput(e.target.value)}
+                      placeholder="Design Systems, React 19, System Architecture"
                       className="w-full px-3.5 py-2.5 text-xs font-medium rounded-2xl bg-[#FAF8F5] border border-stone-200 focus:border-stone-400 focus:ring-2 focus:ring-stone-900/10 outline-none transition-all font-sans"
                     />
                   </div>

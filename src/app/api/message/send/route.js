@@ -1,76 +1,90 @@
 import { NextResponse } from "next/server";
-import db from '@/Lib/db'
-import { cookies } from "next/headers";
-import jwt from 'jsonwebtoken'
+import db from '@/Lib/db';
+import { authenticateRequest } from '@/Lib/authRequest';
+import { emitMessageCreated } from '@/Lib/socketEmitter';
 
-export async function POST(request){
-    try{
+export async function POST(request) {
+    try {
+        const { decoded, errorResponse } = await authenticateRequest();
+        if (errorResponse) return errorResponse;
 
-        const cookieStore = await cookies()
-        const token = cookieStore.get('token')?.value
+        const [user] = await db.query(`SELECT id FROM users WHERE id = ?`, [decoded.id]);
 
-        if(!token){
+        if (user.length === 0) {
             return NextResponse.json({
                 success: false,
-                message: 'Token is not valid'
-            }, {status:401})
+                message: 'User not found'
+            }, { status: 404 });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET)
+        const { conversationId, content } = await request.json();
 
-        const [user] = await db.query(`Select * from users where id = ?`, [decoded.id])
-
-        if(user.length === 0){
+        if (!conversationId || !content?.trim()) {
             return NextResponse.json({
                 success: false,
-                message: 'user not found'
-            },{status: 404})
+                message: 'Message content is required'
+            }, { status: 400 });
         }
 
-        const {conversationId,content} = await request.json()
+        const [conversation] = await db.query(`SELECT id, organization_id FROM conversations WHERE id = ?`, [conversationId]);
 
-        if(!conversationId || !content){
-            return NextResponse.json({
-                success: false,
-                message:'No message found'
-            }, {status:400})
-        }
-
-        const [conversation] = await db.query(`SELECT id from conversations where id = ?`, [conversationId])
-
-        if(conversation.length === 0){
+        if (conversation.length === 0) {
             return NextResponse.json({
                 success: false,
                 message: 'No conversation found'
-            },{status: 404})
+            }, { status: 404 });
         }
 
-        const [conversationMember] = await db.query(`SELECT conversation_id FROM conversation_members WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL`, [conversationId, decoded.id]);
+        const [membersRows] = await db.query(
+            `SELECT user_id FROM conversation_members WHERE conversation_id = ? AND left_at IS NULL`,
+            [conversationId]
+        );
 
-
-        if(conversationMember.length === 0){
+        const isMember = membersRows.some((m) => String(m.user_id) === String(decoded.id));
+        if (!isMember) {
             return NextResponse.json({
                 success: false,
-                message: 'No Memeber of this conversation'
-            },{status: 403})
+                message: 'Not a member of this conversation'
+            }, { status: 403 });
         }
 
-        const [result] = await db.query(`INSERT INTO messages (conversation_id, sender_id, content) VALUES (?, ?, ?)`, [conversationId, decoded.id, content.trim()]);
+        const [result] = await db.query(
+            `INSERT INTO messages (conversation_id, sender_id, content) VALUES (?, ?, ?)`,
+            [conversationId, decoded.id, content.trim()]
+        );
 
-        await db.query(`UPDATE conversations SET last_message_id = ?, last_message_at = CURRENT_TIMESTAMP(3) WHERE id = ?`,[result.insertId, conversationId]);
+        await db.query(
+            `UPDATE conversations SET last_message_id = ?, last_message_at = CURRENT_TIMESTAMP(3) WHERE id = ?`,
+            [result.insertId, conversationId]
+        );
 
-        const [newMessage] = await db.query(`SELECT m.id, m.conversation_id, m.sender_id, CONCAT(u.first_name, ' ', u.last_name) AS sender_name, m.content, m.created_at FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.id = ?`,[result.insertId]);
-        
-        return NextResponse.json({        
-            success: true,        
+        const [newMessage] = await db.query(
+            `SELECT m.id, m.conversation_id, m.sender_id, CONCAT(u.first_name, ' ', u.last_name) AS sender_name, m.content, m.created_at
+             FROM messages m
+             JOIN users u ON u.id = m.sender_id
+             WHERE m.id = ?`,
+            [result.insertId]
+        );
+
+        const savedMessage = {
+            ...newMessage[0],
+            organization_id: conversation[0].organization_id,
+        };
+
+        // Broadcast real-time message delivery to every member of this conversation
+        const memberIds = membersRows.map((m) => m.user_id);
+        emitMessageCreated(memberIds, savedMessage);
+
+        return NextResponse.json({
+            success: true,
             message: "Message sent successfully",
-            data: newMessage[0]
+            data: savedMessage
         }, { status: 201 });
-
-    }catch(error){
+    } catch (error) {
+        console.error('Send message error:', error);
         return NextResponse.json({
             success: false,
-            error
-        }, {status:500})
+            message: error.message || "Internal Server Error"
+        }, { status: 500 });
     }
 }

@@ -1,102 +1,128 @@
 import { NextResponse } from "next/server";
-import db from "@/Lib/db"
-import jwt from "jsonwebtoken"
-import {cookies} from "next/headers"
+import db from "@/Lib/db";
+import { authenticateRequest } from "@/Lib/authRequest";
+import { emitConversationCreated } from "@/Lib/socketEmitter";
 
+export async function POST(request) {
+    try {
+        const { decoded, errorResponse } = await authenticateRequest();
+        if (errorResponse) return errorResponse;
 
-export async function POST(request){
-    try{
+        const { organizationId, name, memberIds } = await request.json();
 
-        const {organizationId, name, memberIds} = await request.json()
-
-        if(!organizationId || !name?.trim() || !Array.isArray(memberIds) || memberIds.length === 0){
+        if (!organizationId || !name?.trim() || !Array.isArray(memberIds) || memberIds.length === 0) {
             return NextResponse.json({
                 success: false,
                 message: "All fields are required"
-            }, { status: 400})
+            }, { status: 400 });
         }
 
-        const cookieStore = await cookies();
+        const [user] = await db.query(
+            `SELECT id, first_name, last_name, email FROM users WHERE id = ?`,
+            [decoded.id]
+        );
 
-        const token = cookieStore.get('token')?.value
-
-        if(!token){
-            return NextResponse.json({
-                success:false,
-                message: "Unathorized access"
-            },  {status:401})
-        }
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET)
-
-        const  [user] = await db.query(`SELECT * FROM users WHERE id = ?`,[decoded.id])
-
-        if(user.length === 0){
+        if (user.length === 0) {
             return NextResponse.json({
                 message: "User is not present",
                 success: false
-            },{status:404})
+            }, { status: 404 });
         }
 
-        const [organizationRows] = await db.query(`Select id From organization_members Where organization_id =? and user_id = ?`, [organizationId,decoded.id])
+        const [organizationRows] = await db.query(
+            `SELECT id FROM organization_members WHERE organization_id = ? AND user_id = ?`,
+            [organizationId, decoded.id]
+        );
 
-        if(organizationRows.length === 0 ){
+        if (organizationRows.length === 0) {
             return NextResponse.json({
                 success: false,
-                message: 'You are not a member of this organization'
-            },{status: 403})
+                message: "You are not a member of this organization"
+            }, { status: 403 });
         }
 
         const uniqueMemberIds = [...new Set(memberIds.map(String))];
-        const placeholder = uniqueMemberIds.map(() => "?").join(",")
+        const placeholder = uniqueMemberIds.map(() => "?").join(",");
 
-        const [member] = await db.query(`SELECT user_id FROM organization_members WHERE organization_id = ? AND user_id IN (${placeholder})`, [organizationId, ...uniqueMemberIds])
+        const [member] = await db.query(
+            `SELECT user_id FROM organization_members WHERE organization_id = ? AND user_id IN (${placeholder})`,
+            [organizationId, ...uniqueMemberIds]
+        );
 
-
-        if(member.length !== uniqueMemberIds.length){
+        if (member.length !== uniqueMemberIds.length) {
             return NextResponse.json({
                 success: false,
-                message: "one or more selected member do not belong to this organization"
-            }, {status:403})
+                message: "One or more selected members do not belong to this organization"
+            }, { status: 403 });
         }
 
-        const  connection =  await db.getConnection();
-        try{
-            await connection.beginTransaction()
-            const [result] = await connection.query(`INSERT INTO conversations (organization_id,type,name,created_by) VALUES(?, 'group',?,?) `, [organizationId,name.trim(),decoded.id])
-            const conversationId = result.insertId
+        const connection = await db.getConnection();
+        let conversationId;
+        let memberRows;
+        try {
+            await connection.beginTransaction();
+            const [result] = await connection.query(
+                `INSERT INTO conversations (organization_id, type, name, created_by) VALUES (?, 'group', ?, ?)`,
+                [organizationId, name.trim(), decoded.id]
+            );
+            conversationId = result.insertId;
 
-            const memberRows = [[conversationId,decoded.id, 'owner'], 
-            ...uniqueMemberIds.filter(id => id !== String(decoded.id))
-            .map(id => [conversationId,id,'member'])
-        ]
+            memberRows = [
+                [conversationId, decoded.id, "owner"],
+                ...uniqueMemberIds
+                    .filter((id) => id !== String(decoded.id))
+                    .map((id) => [conversationId, id, "member"]),
+            ];
 
-        const placeholders = memberRows.map(() => '(?, ?, ?)').join(', ');
-        
-        const values = memberRows.flat();
+            const placeholders = memberRows.map(() => "(?, ?, ?)").join(", ");
+            const values = memberRows.flat();
 
-        await connection.query(`Insert INTO conversation_members (conversation_id, user_id, role) VALUES ${placeholders}`, values)
+            await connection.query(
+                `INSERT INTO conversation_members (conversation_id, user_id, role) VALUES ${placeholders}`,
+                values
+            );
 
-        await connection.commit();
+            await connection.commit();
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+
+        const allMemberIds = memberRows.map((row) => String(row[1]));
+        const creatorName = `${user[0].first_name || ""} ${user[0].last_name || ""}`.trim() || user[0].email;
+        const groupPayload = {
+            id: String(conversationId),
+            conversationId,
+            conversation_id: conversationId,
+            organization_id: organizationId,
+            type: "group",
+            name: name.trim(),
+            created_by: decoded.id,
+            creator_name: creatorName,
+            user_role: "owner",
+            memberCount: allMemberIds.length,
+            memberIds: allMemberIds,
+            last_message_id: null,
+            last_message_at: null,
+            last_message_content: null,
+            created_at: new Date().toISOString(),
+        };
+
+        // Real-time Socket.IO notification to all members (including creator tabs)
+        emitConversationCreated(allMemberIds, groupPayload);
+
         return NextResponse.json({
             success: true,
             message: "Group created successfully",
-            data:{
-                conversationId
-            }
-        },{status:201})
-
-        }catch(error){
-            await connection.rollback()
-            throw error
-        }finally{
-            connection.release()
-        }
-
-    }catch(error){
+            data: groupPayload
+        }, { status: 201 });
+    } catch (error) {
+        console.error("Create group error:", error);
         return NextResponse.json({
             success: false,
             message: "Internal Server Error"
-        }, {status: 500})
+        }, { status: 500 });
     }
 }

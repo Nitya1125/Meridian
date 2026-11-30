@@ -1,28 +1,12 @@
 
 import db from "@/Lib/db";
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import jwt from "jsonwebtoken";
+import { authenticateRequest } from "@/Lib/authRequest";
 
 export async function GET() {
     try {
-        const cookieStore = await cookies();
-        const token = cookieStore.get("token")?.value;
-
-        if (!token) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "Unauthorized",
-                },
-                { status: 401 }
-            );
-        }
-
-        const decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET
-        );
+        const { decoded, errorResponse } = await authenticateRequest();
+        if (errorResponse) return errorResponse;
 
         const [profile] = await db.query(
             `SELECT
@@ -108,18 +92,8 @@ export async function GET() {
 
 export async function PATCH(request){
     try{
-
-        const cookieStore = await  cookies()
-        const token = cookieStore.get('token')?.value
-
-        if(!token){
-            return NextResponse.json({
-                message: "Unauthorized Access",
-                success: false
-            }, {status: 401})
-        }
-
-        const decoded = jwt.verify(token, process.env.JWT_SECRET)
+        const { decoded, errorResponse } = await authenticateRequest();
+        if (errorResponse) return errorResponse;
 
         const [user] = await db.query(`SELECT id from users WHERE id = ?`, [decoded.id])
 

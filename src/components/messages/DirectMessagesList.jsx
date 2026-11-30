@@ -28,7 +28,6 @@ export default function DirectMessagesList({
     )
   }
 
-  // Filter out current user from DMs or clearly mark "(You)"
   const filtered = members.filter(m => {
     if (!searchQuery.trim()) return true
     const q = searchQuery.toLowerCase()
@@ -59,20 +58,27 @@ export default function DirectMessagesList({
     <div className="space-y-0.5">
       {filtered.map(member => {
         const isSelf = currentUserId && (String(member.id) === String(currentUserId) || String(member.userId) === String(currentUserId))
-        const isActive = activeConversation?.type === 'dm' && String(activeConversation.id) === String(member.id)
+        const isDmType = activeConversation?.type === 'dm' || activeConversation?.type === 'direct'
+        const isActive = Boolean(
+          isDmType && (
+            String(activeConversation.peer_user_id) === String(member.id) ||
+            String(activeConversation.peer_user_id) === String(member.userId) ||
+            String(activeConversation.id) === String(member.id)
+          )
+        )
 
         return (
           <button
             key={member.id}
             type="button"
             onClick={() => onSelectMember(member)}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer ${
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-all cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-900 ${
               isActive
                 ? 'bg-stone-900 text-white shadow-2xs'
                 : 'hover:bg-stone-100 text-stone-700'
             }`}
           >
-            {/* Avatar with status indicator */}
+            {/* Avatar with live presence status */}
             <div className="relative shrink-0">
               <Avatar
                 name={member.name || 'Member'}
@@ -88,7 +94,7 @@ export default function DirectMessagesList({
                   {member.name} {isSelf && <span className={`text-[10px] font-normal ${isActive ? 'text-stone-300' : 'text-stone-400'}`}>(You)</span>}
                 </span>
                 {member.lastTime && (
-                  <span className={`text-[10px] font-mono shrink-0 ${isActive ? 'text-stone-400' : 'text-stone-400'}`}>
+                  <span className="text-[10px] font-mono shrink-0 text-stone-400">
                     {member.lastTime}
                   </span>
                 )}
@@ -100,7 +106,7 @@ export default function DirectMessagesList({
                 </span>
 
                 {Boolean(member.unreadCount && member.unreadCount > 0) && (
-                  <span className="shrink-0 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[9px] font-bold font-mono">
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-bold font-mono">
                     {member.unreadCount}
                   </span>
                 )}
@@ -112,4 +118,3 @@ export default function DirectMessagesList({
     </div>
   )
 }
-
